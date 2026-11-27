@@ -31,8 +31,13 @@ export function generateWave(cfg: WorldConfig, wave: number, count: number, rng:
         }
       }
     }
-    list.push({ def: id, delay: i * gap, boss: false });
+    const swarm = cfg.enemyDefs[id]?.traits?.includes('swarm') ?? false;
+    const copies = swarm ? 3 : 1;
+    for (let c = 0; c < copies; c++) list.push({ def: id, delay: i * gap + c * 0.15, boss: false });
   }
-  if (isBoss) list.push({ def: cfg.bossId, delay: n * gap * 0.5, boss: true });
+  if (isBoss) {
+    const milestone = wave % 50 === 0 && cfg.milestoneBossId;
+    list.push({ def: milestone ? cfg.milestoneBossId! : cfg.bossId, delay: n * gap * 0.5, boss: true });
+  }
   return list.sort((a, b) => a.delay - b.delay);
 }

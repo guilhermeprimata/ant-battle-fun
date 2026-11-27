@@ -22,9 +22,11 @@ export function createInitialState(seed = 1): GameState {
     autoAdvance: true,
     enemies: [],
     ants: [],
+    gooZones: [],
     nextId: 1,
     speed: 1,
     kills: 0,
+    energy: 0,
   };
 }
 

@@ -21,5 +21,15 @@ export const BALANCE = {
   queenRegenPerSec: 0.01,
   startFood: 60,
   startLarvae: 6,
+  /** dano por segundo que um inimigo causa a uma bloqueadora = queenDmg * enemyDpsMult * growth^(onda-1) */
+  enemyDpsMult: 3,
+  enemyDpsGrowth: 1.06,
+  abilityEnergyMax: 100,
+  energyPerKill: 3,
+  energyPerBoss: 25,
+  acidRainRadius: 3,
+  acidRainMult: 50,
+  acidRainUnlockWave: 10,
+  bossAbilityEvery: 5,
   laneUnlockWaves: [1, 20, 35] as readonly number[],
 } as const;

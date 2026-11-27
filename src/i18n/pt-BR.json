@@ -18,6 +18,10 @@
   "hud.pause": "Pausar",
   "hud.speed": "Velocidade x{n}",
   "hud.queenHp": "Rainha",
+  "hud.energy": "Energia {n}%",
+  "hud.lockedWave": "Onda {n}+",
+
+  "ability.acidRain": "Chuva de Ácido",
 
   "tab.defense": "Defesa",
   "tab.colony": "Colônia",

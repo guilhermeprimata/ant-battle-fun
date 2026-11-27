@@ -57,19 +57,23 @@ export function validateData(): void {
     BiomeSchema.parse(b);
     for (const p of b.wavePool) if (!ids.has(p.id)) throw new Error(`inimigo ${p.id} nao existe`);
     if (!ids.has(b.bossId) || !ids.has(b.escortId)) throw new Error('boss/escort invalido');
+    if (b.milestoneBossId && !ids.has(b.milestoneBossId)) throw new Error('milestoneBoss invalido');
   });
 }
 
 export function buildWorld(biomeId = 'garden'): WorldConfig {
   const b = getBiome(biomeId);
+  const path = [...pathTiles(b.paths)].filter((k) => k !== `${b.queen.x},${b.queen.y}`).sort();
   return {
     paths: b.paths,
     buildable: buildableTiles(b),
+    pathTiles: path,
     queen: b.queen,
     antDefs: Object.fromEntries(ANTS.map((a) => [a.id, a])),
     enemyDefs: Object.fromEntries(ENEMIES.map((e) => [e.id, e])),
     wavePool: b.wavePool,
     bossId: b.bossId,
+    milestoneBossId: b.milestoneBossId,
     escortId: b.escortId,
   };
 }

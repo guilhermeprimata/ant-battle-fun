@@ -188,6 +188,99 @@ describe('simulacao', () => {
     expect(sim.pathLength(9)).toBe(0);
     expect(sim.drainEvents()).toEqual([]);
   });
+
+  it('bloqueio na trilha: segura ate 3 terrestres, sofre dano, morre e libera; voador passa', () => {
+    const sim = new Simulation(testWorld(), createInitialState(1));
+    sim.state.food = D(1000);
+    sim.state.larvaeMax = 10;
+    // bloqueadora nao vai fora da trilha e normal nao vai na trilha
+    expect(sim.placeAnt(5, 4, 'cutter')).toBeNull();
+    expect(sim.placeAnt(5, 5, 'soldier')).toBeNull();
+    const cutter = sim.placeAnt(5, 5, 'cutter')!;
+    expect(cutter).not.toBeNull();
+    sim.state.waveActive = true;
+    const e1 = mk(sim, 'worker', 4.6, 5, 100);
+    const e2 = mk(sim, 'worker', 4.6, 5, 100);
+    const e3 = mk(sim, 'worker', 4.6, 5, 100);
+    const e4 = mk(sim, 'worker', 4.6, 5, 100);
+    const fly = mk(sim, 'ladybug', 4.6, 5, 100);
+    sim.state.enemies.push(e1, e2, e3, e4, fly);
+    const hp0 = cutter.hp;
+    sim.tick();
+    expect([e1, e2, e3].every((e) => e.blockedBy === cutter.id)).toBe(true);
+    expect(e4.blockedBy).toBe(0);
+    expect(fly.blockedBy).toBe(0);
+    expect(cutter.hp).toBeLessThan(hp0);
+    // mata a bloqueadora
+    cutter.hp = 0.01;
+    let died = false;
+    sim.on((ev) => ev.t === 'antDied' && (died = true));
+    sim.tick();
+    expect(died).toBe(true);
+    expect(e1.blockedBy).toBe(0);
+  });
+
+  it('AoE da Bombardeira e cura da Curandeira', () => {
+    const sim = new Simulation(testWorld(), createInitialState(1));
+    sim.state.food = D(1000);
+    sim.state.larvaeMax = 10;
+    const bomber = sim.placeAnt(5, 4, 'bomber')!;
+    const cutter = sim.placeAnt(5, 5, 'cutter')!;
+    const healer = sim.placeAnt(4, 4, 'healer')!;
+    expect(bomber).not.toBeNull();
+    expect(healer).not.toBeNull();
+    cutter.hp = 50;
+    sim.state.queenHp = 50;
+    sim.state.waveActive = true;
+    const g1 = mk(sim, 'worker', 5, 5, 100);
+    const g2 = mk(sim, 'worker', 5.5, 5, 100);
+    const air = mk(sim, 'ladybug', 5, 5, 100);
+    sim.state.enemies.push(g1, g2, air);
+    sim.tick();
+    expect(g1.hp.toNumber()).toBeLessThan(100);
+    expect(g2.hp.toNumber()).toBeLessThan(100);
+    expect(air.hp.toNumber()).toBe(100);
+    expect(cutter.hp).toBeGreaterThan(50);
+    expect(sim.state.queenHp).toBeGreaterThan(50);
+  });
+
+  it('lesma deixa gosma que acelera aliados; chefes invocam e atordoam', () => {
+    const sim = new Simulation(testWorld(), createInitialState(1));
+    sim.state.food = D(1000);
+    sim.state.larvaeMax = 10;
+    const sol = sim.placeAnt(5, 4, 'soldier')!;
+    sim.state.waveActive = true;
+    sim.state.gooZones.push({ x: 2, y: 5, t: 3 });
+    const w = mk(sim, 'worker', 2, 5, 100);
+    sim.state.enemies.push(w);
+    sim.tick();
+    expect(w.d).toBeCloseTo(2 + 1 * 1.2 * sim.dt, 5);
+    const boss = sim.spawnAt('boss', 0, 2, true)!;
+    boss.abilityT = 0.01;
+    const before = sim.state.enemies.length;
+    sim.tick();
+    expect(sim.state.enemies.length).toBeGreaterThanOrEqual(before + 2);
+    const mantis = sim.spawnAt('mantis', 0, 5, true)!;
+    mantis.abilityT = 0.01;
+    sim.tick();
+    expect(sol.stunT).toBeGreaterThan(0);
+  });
+
+  it('Chuva de Acido desbloqueia na onda 10 e causa dano em area', () => {
+    const sim = new Simulation(testWorld(), createInitialState(1));
+    sim.state.food = D(1000);
+    sim.placeAnt(5, 4, 'soldier');
+    sim.state.energy = 100;
+    expect(sim.castAcidRain()).toBe(false);
+    sim.state.maxWave = 10;
+    const e1 = mk(sim, 'worker', 5, 5, 1000);
+    const e2 = mk(sim, 'worker', 6, 5, 1000);
+    sim.state.enemies.push(e1, e2);
+    expect(sim.castAcidRain(5, 5)).toBe(true);
+    expect(sim.state.energy).toBe(0);
+    expect(e1.hp.toNumber()).toBeLessThan(1000);
+    expect(e2.hp.toNumber()).toBeLessThan(1000);
+  });
 });
 
 function mk(sim: Simulation, def: string, x: number, y: number, hp: number): Enemy {

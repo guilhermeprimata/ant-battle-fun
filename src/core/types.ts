@@ -55,12 +55,16 @@ export interface WorldConfig {
   paths: Pt[][];
   /** tiles construiveis "x,y" */
   buildable: string[];
+  /** tiles de trilha onde bloqueadoras podem ser colocadas */
+  pathTiles: string[];
   /** tile da rainha */
   queen: Pt;
   antDefs: Record<string, AntDef>;
   enemyDefs: Record<string, EnemyDef>;
   wavePool: WavePoolEntry[];
   bossId: string;
+  /** chefe-marco (ondas multiplas de 50) */
+  milestoneBossId?: string;
   escortId: string;
 }
 
@@ -83,6 +87,8 @@ export interface Enemy {
   dotT: number;
   /** id da formiga bloqueando, ou 0 */
   blockedBy: number;
+  /** temporizador de habilidade (chefes) */
+  abilityT?: number;
 }
 
 export interface AntInst {
@@ -95,12 +101,20 @@ export interface AntInst {
   hp: number;
   prio: Priority;
   spent: Decimal;
+  /** atordoamento (segundos) */
+  stunT?: number;
 }
 
 export interface SpawnEntry {
   def: string;
   delay: number;
   boss: boolean;
+}
+
+export interface GooZone {
+  x: number;
+  y: number;
+  t: number;
 }
 
 export interface GameState {
@@ -123,18 +137,26 @@ export interface GameState {
   autoAdvance: boolean;
   enemies: Enemy[];
   ants: AntInst[];
+  gooZones: GooZone[];
   nextId: number;
   speed: number;
   kills: number;
+  /** energia da Rainha (0-100) */
+  energy: number;
 }
 
 export type SimEvent =
   | { t: 'waveStarted'; wave: number }
   | { t: 'waveCleared'; wave: number }
   | { t: 'enemyKilled'; id: number; def: string; boss: boolean; reward: Decimal; x: number; y: number }
-  | { t: 'attack'; ant: number; target: number; damage: Decimal; fromX: number; fromY: number; toX: number; toY: number }
+  | { t: 'enemyHit'; id: number; damage: Decimal; x: number; y: number }
+  | { t: 'attack'; ant: number; target: number; damage: Decimal; fromX: number; fromY: number; toX: number; toY: number; aoe?: number }
+  | { t: 'heal'; ant: number; x: number; y: number; radius: number }
   | { t: 'queenDamaged'; amount: number; hp: number }
   | { t: 'queenDefeated'; fellTo: number }
   | { t: 'antPlaced'; id: number }
   | { t: 'antUpgraded'; id: number; level: number }
-  | { t: 'antSold'; id: number };
+  | { t: 'antSold'; id: number }
+  | { t: 'antDied'; id: number }
+  | { t: 'bossSpawned'; def: string }
+  | { t: 'ability'; kind: 'acidRain'; x: number; y: number; radius: number };

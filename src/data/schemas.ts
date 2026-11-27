@@ -50,6 +50,7 @@ export const BiomeSchema = z.object({
   queen: Pt,
   wavePool: z.array(z.object({ id: z.string(), weight: z.number().positive(), fromWave: z.number().int().positive() })).min(1),
   bossId: z.string(),
+  milestoneBossId: z.string().optional(),
   escortId: z.string(),
 });
 

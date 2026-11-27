@@ -36,6 +36,7 @@ export const BIOMES: BiomeData[] = [
       { id: 'slug', weight: 2, fromWave: 8 },
     ],
     bossId: 'termite_king',
+    milestoneBossId: 'mantis_king',
     escortId: 'termite_worker',
   },
 ];

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { D } from '../core/math/decimal';
 import { Simulation } from '../core/sim/simulation';
 import { createInitialState } from '../core/state/state';
-import type { Enemy } from '../core/types';
+import type { Enemy, Pt } from '../core/types';
 import { buildWorld, getBiome, pathTiles } from '../data/world';
 import { Rng } from '../core/math/rng';
 import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
@@ -11,6 +11,11 @@ import { TILE_H, TILE_THICK, depthOf, pickTile, toScreen } from './iso';
 import type { AbfDebug } from '../debug';
 
 type AbfWin = { __abf: { debug: AbfDebug } };
+
+export const sceneBus = {
+  onTileTap: (_t: Pt) => {},
+  onTick: () => {},
+};
 
 export class DefenseScene extends Phaser.Scene {
   sim!: Simulation;
@@ -45,12 +50,22 @@ export class DefenseScene extends Phaser.Scene {
     this.setupCamera(biome.size);
     this.setupInput(biome.size);
 
+    this.events.on('tileTapped', (t: Pt) => sceneBus.onTileTap(t));
+
     (window as unknown as AbfWin).__abf.debug = {
       sim: this.sim,
       fps: 0,
       avgFps: 0,
       stressCount: () => this.sim.state.enemies.length,
+      selectTile: (t) => {
+        if (t) sceneBus.onTileTap(t);
+      },
+      stepTicks: (n) => {
+        for (let i = 0; i < n; i++) this.sim.tick();
+        sceneBus.onTick();
+      },
     };
+    sceneBus.onTick();
   }
 
   private setupDemo(): void {
@@ -60,9 +75,9 @@ export class DefenseScene extends Phaser.Scene {
     const picks: [string, string][] = [
       ['4,4', 'soldier'],
       ['6,4', 'spitter'],
-      ['4,6', 'cutter'],
+      ['5,6', 'cutter'],
       ['6,9', 'bomber'],
-      ['3,5', 'healer'],
+      ['4,6', 'healer'],
       ['9,9', 'spitter'],
       ['10,6', 'soldier'],
     ];
@@ -157,8 +172,9 @@ export class DefenseScene extends Phaser.Scene {
     this.hover.clear();
     if (!t) return;
     const p = toScreen(t.x, t.y);
-    const buildable = this.sim.cfg.buildable.includes(`${t.x},${t.y}`);
-    this.hover.lineStyle(2.5, buildable ? 0xffffff : 0xff6a6a, 0.9);
+    const k = `${t.x},${t.y}`;
+    const ok = this.sim.cfg.buildable.includes(k) || this.sim.cfg.pathTiles.includes(k);
+    this.hover.lineStyle(2.5, ok ? 0xffffff : 0xff6a6a, 0.9);
     this.hover.strokePoints(
       [
         new Phaser.Math.Vector2(p.x, p.y - 16),
@@ -207,11 +223,14 @@ export class DefenseScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     this.acc = Math.min(this.acc + delta, 250);
+    let ticked = false;
     while (this.acc >= this.sim.dt * 1000) {
       this.acc -= this.sim.dt * 1000;
       if (this.stress) this.topUpStress();
       this.sim.step();
+      ticked = true;
     }
+    if (ticked) sceneBus.onTick();
     this.view.update(time, delta);
     const fps = this.game.loop.actualFps;
     const abf = (window as unknown as AbfWin).__abf.debug;

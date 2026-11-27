@@ -1,18 +1,23 @@
 import Phaser from 'phaser';
 import type { Simulation } from '../core/sim/simulation';
+import { antHp } from '../core/math/formulas';
+import { formatNumber } from '../i18n/format';
 import { FRAMES } from './TextureFactory';
 import { toScreen } from './iso';
 
 interface Ent {
   sprite: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
+  hpBar: Phaser.GameObjects.Graphics;
   tx: number;
   ty: number;
   lastSx: number;
   seen: number;
+  flashT: number;
+  lastHpRatio: number;
 }
 
-/** Sincroniza o estado do core com sprites (com pool e suavizacao de posicao). */
+/** Sincroniza o estado do core com sprites (com pool, interpolacao e FX de combate). */
 export class WorldView {
   private enemies = new Map<number, Ent>();
   private ants = new Map<number, Ent>();
@@ -21,6 +26,10 @@ export class WorldView {
   private stamp = 0;
   private queen: Phaser.GameObjects.Image;
   private projPool: Phaser.GameObjects.Image[] = [];
+  private partPool: Phaser.GameObjects.Image[] = [];
+  private txtPool: Phaser.GameObjects.Text[] = [];
+  private activeTexts = 0;
+  private gooGfx: Phaser.GameObjects.Graphics;
 
   constructor(
     private scene: Phaser.Scene,
@@ -29,8 +38,24 @@ export class WorldView {
     const q = toScreen(sim.cfg.queen.x, sim.cfg.queen.y);
     scene.add.image(q.x, q.y + 6, 'mound').setDepth(q.y + 1);
     this.queen = scene.add.image(q.x, q.y - 8, 'queen:0').setDepth(q.y + 3);
+    this.gooGfx = scene.add.graphics().setDepth(-1e5);
+
     sim.on((e) => {
-      if (e.t === 'attack') this.projectile(e.fromX, e.fromY, e.toX, e.toY, e.ant);
+      if (e.t === 'attack') {
+        this.projectile(e.fromX, e.fromY, e.toX, e.toY, e.ant);
+        if (e.aoe) this.ringFx(e.toX, e.toY, e.aoe * 32, 0xff7722);
+      } else if (e.t === 'enemyHit') {
+        const ent = this.enemies.get(e.id);
+        if (ent) ent.flashT = 80;
+        this.floatDmg(e.x, e.y, formatNumber(e.damage, 'suffix'));
+      } else if (e.t === 'enemyKilled') {
+        const color = (this.sim.cfg.enemyDefs[e.def] as unknown as { color?: number })?.color ?? 0xffffff;
+        this.deathPop(e.x, e.y, color, e.boss ? 10 : 5);
+      } else if (e.t === 'heal') {
+        this.ringFx(e.x, e.y, e.radius * 28, 0x62e877);
+      } else if (e.t === 'ability' && e.kind === 'acidRain') {
+        this.acidRainFx(e.x, e.y, e.radius);
+      }
     });
   }
 
@@ -39,16 +64,21 @@ export class WorldView {
     if (!ent) {
       const shadow = this.scene.add.image(0, 0, 'shadow');
       const sprite = this.scene.add.image(0, 0, tex);
-      ent = { sprite, shadow, tx: 0, ty: 0, lastSx: 0, seen: 0 };
+      const hpBar = this.scene.add.graphics();
+      ent = { sprite, shadow, hpBar, tx: 0, ty: 0, lastSx: 0, seen: 0, flashT: 0, lastHpRatio: -1 };
     }
-    ent.sprite.setVisible(true).setTexture(tex);
+    ent.sprite.setVisible(true).setTexture(tex).clearTint();
     ent.shadow.setVisible(true);
+    ent.hpBar.setVisible(false).clear();
+    ent.flashT = 0;
+    ent.lastHpRatio = -1;
     return ent;
   }
 
   private release(ent: Ent): void {
-    ent.sprite.setVisible(false);
+    ent.sprite.setVisible(false).clearTint();
     ent.shadow.setVisible(false);
+    ent.hpBar.setVisible(false);
     this.pool.push(ent);
   }
 
@@ -56,7 +86,7 @@ export class WorldView {
     const a = toScreen(fx, fy);
     const b = toScreen(tx, ty);
     const ant = this.sim.state.ants.find((x) => x.id === antId);
-    const color = ant ? (this.sim.cfg.antDefs[ant.def] as unknown as { color: number }).color : 0xffffff;
+    const color = ant ? ((this.sim.cfg.antDefs[ant.def] as unknown as { color?: number }).color ?? 0xffffff) : 0xffffff;
     const p = this.projPool.pop() ?? this.scene.add.image(0, 0, 'proj');
     p.setVisible(true).setTint(color).setPosition(a.x, a.y - 14).setDepth(1e7).setAlpha(1);
     this.scene.tweens.add({
@@ -71,6 +101,102 @@ export class WorldView {
     });
   }
 
+  private floatDmg(gx: number, gy: number, label: string): void {
+    if (this.activeTexts >= 28 || this.sim.state.enemies.length > 120) return;
+    const p = toScreen(gx, gy);
+    const txt =
+      this.txtPool.pop() ??
+      this.scene.add.text(0, 0, '', {
+        fontFamily: 'Nunito, sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fff6b3',
+        stroke: '#1e130c',
+        strokeThickness: 3,
+      });
+    this.activeTexts++;
+    txt.setText(label).setVisible(true).setAlpha(1).setPosition(p.x - 10, p.y - 24).setDepth(1e7 + 5).setOrigin(0.5);
+    this.scene.tweens.add({
+      targets: txt,
+      y: p.y - 46,
+      alpha: 0,
+      duration: 450,
+      onComplete: () => {
+        txt.setVisible(false);
+        this.activeTexts = Math.max(0, this.activeTexts - 1);
+        this.txtPool.push(txt);
+      },
+    });
+  }
+
+  private deathPop(gx: number, gy: number, color: number, count: number): void {
+    if (this.sim.state.enemies.length > 180) return;
+    const p = toScreen(gx, gy);
+    for (let i = 0; i < count; i++) {
+      const part = this.partPool.pop() ?? this.scene.add.image(0, 0, 'particle');
+      const ang = (i / count) * Math.PI * 2 + 0.3;
+      const dist = 14 + (i % 3) * 6;
+      part.setVisible(true).setTint(color).setPosition(p.x, p.y - 6).setScale(1).setAlpha(1).setDepth(1e7);
+      this.scene.tweens.add({
+        targets: part,
+        x: p.x + Math.cos(ang) * dist,
+        y: p.y - 6 + Math.sin(ang) * dist * 0.6,
+        alpha: 0,
+        scale: 0.3,
+        duration: 280,
+        onComplete: () => {
+          part.setVisible(false);
+          this.partPool.push(part);
+        },
+      });
+    }
+  }
+
+  private ringFx(gx: number, gy: number, pxRadius: number, color: number): void {
+    const p = toScreen(gx, gy);
+    const g = this.scene.add.graphics().setPosition(p.x, p.y).setDepth(1e6 + 50);
+    g.lineStyle(2.5, color, 0.85);
+    g.strokeEllipse(0, 0, pxRadius * 2, pxRadius);
+    g.setScale(0.3);
+    this.scene.tweens.add({
+      targets: g,
+      scale: 1,
+      alpha: 0,
+      duration: 260,
+      onComplete: () => g.destroy(),
+    });
+  }
+
+  private acidRainFx(gx: number, gy: number, radius: number): void {
+    this.ringFx(gx, gy, radius * 32, 0x57e34a);
+    const p = toScreen(gx, gy);
+    for (let i = 0; i < 12; i++) {
+      const part = this.partPool.pop() ?? this.scene.add.image(0, 0, 'particle');
+      const ox = ((i % 5) - 2) * 18;
+      const oy = (Math.floor(i / 5) - 1) * 12;
+      part.setVisible(true).setTint(0x57e34a).setPosition(p.x + ox, p.y - 120 + oy).setScale(1.4).setAlpha(0.9).setDepth(1e7);
+      this.scene.tweens.add({
+        targets: part,
+        y: p.y + oy,
+        alpha: 0,
+        duration: 300 + i * 25,
+        onComplete: () => {
+          part.setVisible(false);
+          this.partPool.push(part);
+        },
+      });
+    }
+  }
+
+  private drawHpBar(g: Phaser.GameObjects.Graphics, ratio: number, width: number, color: number): void {
+    g.clear();
+    const r = Math.max(0, Math.min(1, ratio));
+    g.fillStyle(0x111111, 0.85);
+    g.fillRect(-width / 2 - 1, -1, width + 2, 5);
+    g.fillStyle(color, 1);
+    g.fillRect(-width / 2, 0, width * r, 3);
+  }
+
   update(time: number, dtMs: number): void {
     const s = this.sim.state;
     this.stamp++;
@@ -79,12 +205,21 @@ export class WorldView {
     const qf = Math.floor(time / 260) % FRAMES;
     this.queen.setTexture(`queen:${qf}`);
 
+    this.gooGfx.clear();
+    if (s.gooZones.length > 0) {
+      this.gooGfx.fillStyle(0x9be54b, 0.45);
+      for (const gz of s.gooZones) {
+        const gp = toScreen(gz.x, gz.y);
+        this.gooGfx.fillEllipse(gp.x, gp.y + 4, 28, 14);
+      }
+    }
+
     for (const a of s.ants) {
       let ent = this.ants.get(a.id);
       const tex = `ant:${a.def}:${Math.floor(time / 300 + a.id) % FRAMES}`;
+      const p = toScreen(a.x, a.y);
       if (!ent) {
         ent = this.acquire(tex);
-        const p = toScreen(a.x, a.y);
         ent.sprite.setPosition(p.x, p.y - 6);
         ent.shadow.setPosition(p.x, p.y + 3);
         ent.sprite.setDepth(p.y + 2);
@@ -92,6 +227,19 @@ export class WorldView {
         this.ants.set(a.id, ent);
       } else {
         ent.sprite.setTexture(tex);
+      }
+      if ((a.stunT ?? 0) > 0) ent.sprite.setTint(0x99ccff);
+      else ent.sprite.clearTint();
+      const maxHp = antHp(this.sim.cfg.antDefs[a.def]!.hp, a.level);
+      const ratio = a.hp / maxHp;
+      if (ratio < 0.999) {
+        ent.hpBar.setVisible(true).setPosition(p.x, p.y - 26).setDepth(p.y + 5);
+        if (Math.abs(ratio - ent.lastHpRatio) > 0.02) {
+          this.drawHpBar(ent.hpBar, ratio, 24, 0x55dd66);
+          ent.lastHpRatio = ratio;
+        }
+      } else {
+        ent.hpBar.setVisible(false);
       }
       ent.seen = this.stamp;
     }
@@ -117,6 +265,32 @@ export class WorldView {
       ent.lastSx = ent.tx;
       ent.sprite.setTexture(tex).setPosition(nx, ny).setDepth(p.y + 2);
       ent.shadow.setPosition(nx, p.y + 3).setDepth(p.y + 1).setScale(fly ? 0.7 : e.boss ? 1.6 : 1);
+
+      if (ent.flashT > 0) {
+        ent.flashT -= dtMs;
+        ent.sprite.setTintMode(Phaser.TintModes.FILL).setTint(0xffffff);
+      } else {
+        ent.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
+        if (e.stunT > 0) {
+          ent.sprite.setTint(0xffe066);
+        } else if (e.slowT > 0) {
+          ent.sprite.setTint(0x70d6ff);
+        } else {
+          ent.sprite.clearTint();
+        }
+      }
+
+      const ratio = e.hp.div(e.maxHp).toNumber();
+      if (e.boss || ratio < 0.999) {
+        const w = e.boss ? 44 : 26;
+        ent.hpBar.setVisible(true).setPosition(nx, ny - (e.boss ? 28 : 18)).setDepth(p.y + 6);
+        if (Math.abs(ratio - ent.lastHpRatio) > 0.02 || ent.lastHpRatio < 0) {
+          this.drawHpBar(ent.hpBar, ratio, w, e.boss ? 0xff4444 : 0xff7744);
+          ent.lastHpRatio = ratio;
+        }
+      } else {
+        ent.hpBar.setVisible(false);
+      }
       ent.seen = this.stamp;
     }
 
