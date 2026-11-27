@@ -113,8 +113,19 @@
   "settings.uiScale": "Escala da UI ({n}%)",
   "settings.export": "Exportar save",
   "settings.import": "Importar save",
+  "settings.importApply": "Carregar código",
+  "settings.importError": "Save inválido ou corrompido.",
+  "settings.importOk": "Save carregado!",
+  "settings.copied": "Código copiado!",
   "settings.reset": "Resetar save",
-  "settings.savedSoon": "Sistema de save entra na próxima atualização.",
+  "settings.resetConfirm": "Tem certeza? Clique novamente para apagar tudo.",
+
+  "offline.title": "Bem-vinda de volta, Rainha!",
+  "offline.elapsed": "Você ficou fora por {time}.",
+  "offline.food": "Comida coletada",
+  "offline.larvae": "Larvas nascidas",
+  "offline.double": "Dobrar (x2)",
+  "offline.collect": "Coletar",
 
   "enemies.count.one": "{count} inimigo",
   "enemies.count.other": "{count} inimigos"

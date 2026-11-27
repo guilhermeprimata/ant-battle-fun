@@ -12,8 +12,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F04 | Combate de defesa (MVP) | F03 | DONE | 2026-11-27 22:55 | 2026-11-27 23:04 |
 | F05 | Economia e camada idle | F04 | DONE | 2026-11-27 23:04 | 2026-11-27 23:09 |
 | F06 | UI/HUD (Preact) | F05 | DONE | 2026-11-27 23:09 | 2026-11-27 23:14 |
-| F07 | Save/Load e offline → **v0.1-mvp** | F06 | IN_PROGRESS | 2026-11-27 23:14 |  |
-| F08 | Conteúdo V1 de defesa | F07 | TODO |  |  |
+| F07 | Save/Load e offline → **v0.1-mvp** | F06 | DONE | 2026-11-27 23:14 | 2026-11-27 23:17 |
+| F08 | Conteúdo V1 de defesa | F07 | IN_PROGRESS | 2026-11-27 23:17 |  |
 | F09 | Enxamear e Árvore de Pesquisa | F08 | TODO |  |  |
 | F10 | Guerra de Hordas | F09 | TODO |  |  |
 | F11 | Rainhas, Gemas, Loja e Skins | F10 | TODO |  |  |
@@ -61,3 +61,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 - HUD com recursos animados, barra da Rainha, bioma/onda, velocidade/pausa e Chuva de Acido com anel radial.
 - Abas Defesa, Colonia (x1/x10), Formigas (roster), abas futuras bloqueadas e Configuracoes.
 - Layout responsivo desktop (sidebar) e mobile (bottom sheet). 35 unit + 4 e2e (desktop + mobile) verdes.
+
+### F07 - 2026-11-27 23:17 - DONE
+- Save/Load versionado (lz-string + base64 + checksum FNV-1a + backup + migracoes), autosave 10s/visibility/beforeunload, export/import/reset.
+- Progresso offline (idle + 50% EMA ondas, limite 8h+Despensa, protecao relogio negativo, larvas), modal Bem-vinda de volta e RewardProvider no-op.
+- 41 testes unitarios + 5 e2e verdes. Marco v0.1-mvp atingido.

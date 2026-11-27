@@ -2,13 +2,15 @@ import './styles.css';
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { BALANCE } from '../data/balance';
-import { formatNumber } from '../i18n/format';
+import type { OfflineReport } from '../core/offline/offline';
+import { formatDuration, formatNumber } from '../i18n/format';
 import { locale, t } from '../i18n';
+import { rewardProvider } from '../platform/rewards';
 import { sceneBus } from '../render/DefenseScene';
 import type { Simulation } from '../core/sim/simulation';
 import type { Pt } from '../core/types';
 import { Icon } from './components/Icon';
-import { BottomSheet, Button, ProgressBar, ResourceCounter } from './components/Primitives';
+import { BottomSheet, Button, Modal, ProgressBar, ResourceCounter } from './components/Primitives';
 import { AntsPanel } from './panels/AntsPanel';
 import { ColonyPanel } from './panels/ColonyPanel';
 import { DefensePanel } from './panels/DefensePanel';
@@ -51,6 +53,7 @@ function RadialRing({ pct }: { pct: number }) {
 export function App() {
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(() => sceneBus.pendingOffline);
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 900 : false));
 
   useEffect(() => {
@@ -65,6 +68,13 @@ export function App() {
     sceneBus.onTick = () => {
       uiTick.value++;
     };
+    sceneBus.onOfflineReport = (r) => {
+      setOfflineReport(r);
+    };
+    if (sceneBus.pendingOffline) {
+      setOfflineReport(sceneBus.pendingOffline);
+      sceneBus.pendingOffline = null;
+    }
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
@@ -230,6 +240,42 @@ export function App() {
       </nav>
 
       {showSettings && sim && <SettingsModal sim={sim} onClose={() => setShowSettings(false)} onMutate={mutate} />}
+      {offlineReport && sim && (
+        <Modal title={t('offline.title')} onClose={() => setOfflineReport(null)}>
+          <span>{t('offline.elapsed', { time: formatDuration(offlineReport.cappedSec) })}</span>
+          <div class="abf-panel">
+            <div class="abf-row">
+              <span>{t('offline.food')}</span>
+              <b>🍃 +{formatNumber(offlineReport.foodGained, notation, loc)}</b>
+            </div>
+            {offlineReport.larvaeGained > 0 && (
+              <div class="abf-row">
+                <span>{t('offline.larvae')}</span>
+                <b>🥚 +{offlineReport.larvaeGained}</b>
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+            {rewardProvider.available() && (
+              <Button
+                variant="accent"
+                onClick={async () => {
+                  if (await rewardProvider.showDoubleOffline()) {
+                    sim.state.food = sim.state.food.add(offlineReport.foodGained);
+                    mutate();
+                  }
+                  setOfflineReport(null);
+                }}
+              >
+                {t('offline.double')}
+              </Button>
+            )}
+            <Button variant="accent" onClick={() => setOfflineReport(null)}>
+              {t('offline.collect')}
+            </Button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

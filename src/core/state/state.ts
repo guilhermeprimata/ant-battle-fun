@@ -8,6 +8,7 @@ export function createInitialState(seed = 1): GameState {
     rng: seed >>> 0,
     tick: 0,
     food: D(BALANCE.startFood),
+    waveFoodEma: D(0),
     pheromone: D(0),
     gems: 0,
     larvae: BALANCE.startLarvae,

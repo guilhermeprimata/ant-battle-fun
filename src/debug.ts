@@ -12,4 +12,5 @@ export interface AbfDebug {
   selectTile?: (t: Pt | null) => void;
   stepTicks?: (n: number) => void;
   setView?: (v: ActiveView) => void;
+  saveNow?: () => void;
 }

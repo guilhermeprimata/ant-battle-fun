@@ -273,6 +273,8 @@ export class Simulation {
     const mods = this.modifiers();
     const idle = idleFoodPerSec(s, mods);
     if (idle.gt(0)) s.food = s.food.add(idle.mul(this.dt));
+    // media movel (5 min = 300s) da comida ganha em ondas
+    s.waveFoodEma = s.waveFoodEma.mul(1 - this.dt / 300);
     if (s.larvae < s.larvaeMax) {
       s.larvaTimer += this.dt;
       if (s.larvaTimer >= BALANCE.larvaIntervalSec) {
@@ -660,6 +662,7 @@ export class Simulation {
       if (e.reward.gt(0)) {
         const reward = e.reward.mul(mods.foodGlobal);
         s.food = s.food.add(reward);
+        s.waveFoodEma = s.waveFoodEma.add(e.reward.div(300));
         s.kills++;
         s.energy = Math.min(BALANCE.abilityEnergyMax, s.energy + (e.boss ? BALANCE.energyPerBoss : BALANCE.energyPerKill));
         this.emit({ t: 'enemyKilled', id: e.id, def: e.def, boss: e.boss, reward, x: e.x, y: e.y });

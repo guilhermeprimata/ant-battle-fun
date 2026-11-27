@@ -141,6 +141,7 @@ export interface GameState {
   rng: number;
   tick: number;
   food: Decimal;
+  waveFoodEma: Decimal;
   pheromone: Decimal;
   gems: number;
   larvae: number;

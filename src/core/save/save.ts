@@ -1,0 +1,190 @@
+import { compressToBase64, decompressFromBase64 } from 'lz-string';
+import { BALANCE } from '../../data/balance';
+import { ANTS } from '../../data/ants';
+import { computeModifiers, larvaeCap } from '../economy/modifiers';
+import { D } from '../math/decimal';
+import { antHp } from '../math/formulas';
+import { hashString } from '../math/rng';
+import { createInitialState } from '../state/state';
+import type { AntInst, ChamberId, GameSettings, GameState, Priority } from '../types';
+
+export const SAVE_VERSION = 1;
+
+export interface SerializedAnt {
+  id: number;
+  def: string;
+  x: number;
+  y: number;
+  level: number;
+  prio: Priority;
+  spent: string;
+}
+
+export interface SerializedState {
+  seed: number;
+  rng: number;
+  tick: number;
+  food: string;
+  waveFoodEma: string;
+  pheromone: string;
+  gems: number;
+  larvae: number;
+  larvaTimer: number;
+  chambers: Record<ChamberId, number>;
+  wave: number;
+  maxWave: number;
+  autoAdvance: boolean;
+  ants: SerializedAnt[];
+  nextId: number;
+  speed: number;
+  kills: number;
+  energy: number;
+  settings: GameSettings;
+}
+
+export interface SaveEnvelope {
+  v: number;
+  ts: number;
+  sum: string;
+  data: Record<string, unknown>;
+}
+
+export type MigrationFn = (data: Record<string, unknown>) => Record<string, unknown>;
+
+export const DEFAULT_MIGRATIONS: Record<number, MigrationFn> = {
+  // v0 -> v1: garante campos padrao introduzidos no MVP
+  0: (d) => ({
+    waveFoodEma: '0',
+    pheromone: '0',
+    gems: 0,
+    ...d,
+  }),
+};
+
+function checksum(data: unknown, v: number, ts: number): string {
+  return hashString(`${v}|${ts}|${JSON.stringify(data)}`).toString(16);
+}
+
+/** Serializa apenas estado duravel (sem inimigos/projeteis/migalhas transitorios). */
+export function serializeState(state: GameState, nowMs: number): string {
+  const data: SerializedState = {
+    seed: state.seed,
+    rng: state.rng,
+    tick: state.tick,
+    food: state.food.toString(),
+    waveFoodEma: state.waveFoodEma.toString(),
+    pheromone: state.pheromone.toString(),
+    gems: state.gems,
+    larvae: state.larvae,
+    larvaTimer: state.larvaTimer,
+    chambers: { ...state.chambers },
+    wave: state.wave,
+    maxWave: state.maxWave,
+    autoAdvance: state.autoAdvance,
+    ants: state.ants.map((a) => ({
+      id: a.id,
+      def: a.def,
+      x: a.x,
+      y: a.y,
+      level: a.level,
+      prio: a.prio,
+      spent: a.spent.toString(),
+    })),
+    nextId: state.nextId,
+    speed: state.speed,
+    kills: state.kills,
+    energy: state.energy,
+    settings: { ...state.settings },
+  };
+  const env: SaveEnvelope = { v: SAVE_VERSION, ts: nowMs, sum: checksum(data, SAVE_VERSION, nowMs), data: data as unknown as Record<string, unknown> };
+  return JSON.stringify(env);
+}
+
+export function migrateEnvelope(
+  env: SaveEnvelope,
+  targetVersion = SAVE_VERSION,
+  migrations: Record<number, MigrationFn> = DEFAULT_MIGRATIONS,
+): Record<string, unknown> {
+  let v = env.v;
+  let data = { ...env.data };
+  while (v < targetVersion) {
+    const fn = migrations[v];
+    if (!fn) throw new Error(`Migracao ausente para v${v}`);
+    data = fn(data);
+    v++;
+  }
+  return data;
+}
+
+/** Valida checksum, migra e reconstroi o GameState. Lanca erro se invalido. */
+export function deserializeState(
+  raw: string,
+  migrations: Record<number, MigrationFn> = DEFAULT_MIGRATIONS,
+): { state: GameState; lastSavedAt: number } {
+  const env = JSON.parse(raw) as SaveEnvelope;
+  if (!env || typeof env.v !== 'number' || typeof env.ts !== 'number' || typeof env.sum !== 'string' || !env.data) {
+    throw new Error('Envelope de save invalido');
+  }
+  if (env.sum !== checksum(env.data, env.v, env.ts)) {
+    throw new Error('Checksum invalido');
+  }
+  if (env.v > SAVE_VERSION) {
+    throw new Error(`Versao de save futura: ${env.v}`);
+  }
+  const d = migrateEnvelope(env, SAVE_VERSION, migrations) as unknown as Partial<SerializedState>;
+  const base = createInitialState(typeof d.seed === 'number' ? d.seed : 1);
+  const antDefMap = Object.fromEntries(ANTS.map((a) => [a.id, a]));
+  const ants: AntInst[] = Array.isArray(d.ants)
+    ? d.ants
+        .filter((a) => a && typeof a.def === 'string' && antDefMap[a.def])
+        .map((a) => ({
+          id: a.id,
+          def: a.def,
+          x: a.x,
+          y: a.y,
+          level: Math.max(1, a.level),
+          cd: 0,
+          hp: antHp(antDefMap[a.def]!.hp, Math.max(1, a.level)),
+          prio: a.prio ?? 'first',
+          spent: D(a.spent ?? '0'),
+        }))
+    : [];
+
+  const state: GameState = {
+    ...base,
+    rng: typeof d.rng === 'number' ? d.rng : base.rng,
+    tick: typeof d.tick === 'number' ? d.tick : 0,
+    food: D(d.food ?? base.food),
+    waveFoodEma: D(d.waveFoodEma ?? '0'),
+    pheromone: D(d.pheromone ?? '0'),
+    gems: typeof d.gems === 'number' ? d.gems : 0,
+    larvae: typeof d.larvae === 'number' ? d.larvae : base.larvae,
+    larvaTimer: typeof d.larvaTimer === 'number' ? d.larvaTimer : 0,
+    chambers: { ...base.chambers, ...(d.chambers ?? {}) },
+    wave: Math.max(1, d.wave ?? 1),
+    maxWave: Math.max(1, d.maxWave ?? d.wave ?? 1),
+    autoAdvance: d.autoAdvance ?? true,
+    ants,
+    nextId: Math.max(1, d.nextId ?? ants.length + 1),
+    speed: typeof d.speed === 'number' ? Math.max(0, Math.min(3, d.speed)) : 1,
+    kills: typeof d.kills === 'number' ? d.kills : 0,
+    energy: typeof d.energy === 'number' ? Math.max(0, Math.min(100, d.energy)) : 0,
+    settings: { ...base.settings, ...(d.settings ?? {}) },
+  };
+  const mods = computeModifiers(state);
+  state.larvaeMax = larvaeCap(state, mods);
+  state.larvae = Math.min(state.larvae, state.larvaeMax);
+  state.queenMaxHp = BALANCE.queenBaseHp * mods.queenHp;
+  state.queenHp = state.queenMaxHp;
+  return { state, lastSavedAt: env.ts };
+}
+
+export function exportSave(state: GameState, nowMs: number): string {
+  return compressToBase64(serializeState(state, nowMs));
+}
+
+export function importSave(code: string): { state: GameState; lastSavedAt: number } {
+  const raw = decompressFromBase64(code.trim());
+  if (!raw) throw new Error('Falha ao descomprimir save');
+  return deserializeState(raw);
+}

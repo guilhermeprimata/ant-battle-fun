@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import { D } from '../core/math/decimal';
+import { applyOfflineProgress, type OfflineReport } from '../core/offline/offline';
 import { Simulation } from '../core/sim/simulation';
 import { createInitialState } from '../core/state/state';
 import type { Enemy, Pt } from '../core/types';
 import { buildWorld, getBiome, pathTiles } from '../data/world';
 import { Rng } from '../core/math/rng';
+import { setLocale } from '../i18n';
+import { loadFromStorage, saveToStorage } from '../platform/storage';
 import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
 import { WorldView } from './WorldView';
 import { TILE_H, TILE_THICK, depthOf, pickTile, toGrid, toScreen } from './iso';
@@ -17,12 +20,15 @@ export const sceneBus = {
   onTileTap: (_t: Pt) => {},
   onTick: () => {},
   setView: (_v: ActiveView) => {},
+  onOfflineReport: (_r: OfflineReport) => {},
+  pendingOffline: null as OfflineReport | null,
 };
 
 export class DefenseScene extends Phaser.Scene {
   sim!: Simulation;
   private view!: WorldView;
   private acc = 0;
+  private saveAcc = 0;
   private hover!: Phaser.GameObjects.Graphics;
   private stress = false;
   private lastTap = 0;
@@ -42,8 +48,19 @@ export class DefenseScene extends Phaser.Scene {
     TextureFactory.generate(this, biome);
     this.cameras.main.setBackgroundColor(biome.palette.bg);
 
-    this.sim = new Simulation(world, createInitialState(1));
-    if (params.get('demo') !== '0') this.setupDemo();
+    const loaded = !this.stress && !params.has('reset') ? loadFromStorage() : null;
+    if (loaded) {
+      const report = applyOfflineProgress(loaded.state, loaded.lastSavedAt, Date.now());
+      this.sim = new Simulation(world, loaded.state);
+      setLocale(loaded.state.settings.locale);
+      if (report.cappedSec >= 60) {
+        sceneBus.pendingOffline = report;
+        sceneBus.onOfflineReport(report);
+      }
+    } else {
+      this.sim = new Simulation(world, createInitialState(1));
+      if (params.get('demo') !== '0' && !this.stress) this.setupDemo();
+    }
 
     this.drawMap(biome.size);
     this.view = new WorldView(this, this.sim);
@@ -67,6 +84,19 @@ export class DefenseScene extends Phaser.Scene {
     };
     sceneBus.setView = setView;
 
+    const saveNow = (): void => {
+      if (!this.stress) saveToStorage(this.sim.state, Date.now());
+    };
+    const onVis = (): void => {
+      if (document.visibilityState === 'hidden') saveNow();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('beforeunload', saveNow);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('beforeunload', saveNow);
+    });
+
     (window as unknown as AbfWin).__abf.debug = {
       sim: this.sim,
       fps: 0,
@@ -80,6 +110,7 @@ export class DefenseScene extends Phaser.Scene {
         sceneBus.onTick();
       },
       setView,
+      saveNow,
     };
     sceneBus.onTick();
   }
@@ -257,6 +288,11 @@ export class DefenseScene extends Phaser.Scene {
       ticked = true;
     }
     if (ticked) sceneBus.onTick();
+    this.saveAcc += delta;
+    if (!this.stress && this.saveAcc >= 10_000) {
+      this.saveAcc = 0;
+      saveToStorage(this.sim.state, Date.now());
+    }
     this.view.update(time, delta);
     const fps = this.game.loop.actualFps;
     const abf = (window as unknown as AbfWin).__abf.debug;
