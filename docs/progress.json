@@ -64,6 +64,11 @@
       "status": "DONE",
       "start": "2026-11-27 23:58",
       "end": "2026-11-27 00:06"
+    },
+    "F13": {
+      "status": "DONE",
+      "start": "2026-11-27 00:06",
+      "end": "2026-11-27 00:08"
     }
   },
   "log": [
@@ -79,6 +84,8 @@
     "### F09 - 2026-11-27 23:45 - DONE\n- Prestígio Enxamear (ganho incremental de Ferômon, bônus passivo +1%/Ferômon não gasto, confirmação e animação Revoada Nupcial).\n- Árvore de Pesquisa completa: 48 nós em 4 ramos (Militar, Economia, Colônia, Guerra) com grafo SVG, pré-requisitos e todos os efeitos ligados a modifiers/sim/offline (Teto Nv200, Memória da Colônia, Velocidade x3, Auto-Evoluir, Patrulha Noturna, Despensa +2h).\n- 48 testes unitários + 7 e2e verdes.",
     "### F10 - 2026-11-27 23:51 - DONE\n- Guerra de Hordas completa: 25 formigueiros rivais (5 por bioma), montagem de horda com Quartel/presets/Horda Recomendada.\n- Batalha deterministica em 3 faixas no core (WarBattle) + cena WarScene isometrica horizontal, 3 levas, 3 habilidades da Rainha (Chuva de Acido, Frenesi, Feromonio de Recuo), timer 90s e estrelas (1-3).\n- Recompensas: territorios (+3% idle + 1%/estrela), trofeus equipaveis (3+1 slots ligados a modifiers), Gemas (+25/+15), revanche diaria.\n- 50 testes unitarios + 8 e2e verdes.",
     "### F11 - 2026-11-27 23:58 - DONE\n- 12 Rainhas colecionaveis (7 base + 4 evento + Imperatriz) com auras ligadas a modifiers e ativas proprias, desbloqueio automatico em chefes w50/w150/w300 e Gemas de primeiro abate de chefe (+5 / +50 marco).\n- Sistema de Skins (58 itens: 48 formigas com >=12 acessorios procedurais em cache sob demanda, 4 Rainhas, 4 temas, 2 efeitos de projetil).\n- Loja rotativa deterministica por data (4 skins + 1 rainha + Salto Temporal 1h + Preset Extra, refresh 1x/dia 20 Gemas) e Vestiario.\n- 53 testes unitarios + 9 e2e verdes.",
-    "### F12 - 2026-11-27 00:06 - DONE\n25 missoes diarias, 70 conquistas em 6 categorias, login 7 dias, toast e aba Missoes/Estatisticas. 56 unit + 10 e2e OK."
+    "### F12 - 2026-11-27 00:06 - DONE\n25 missoes diarias, 70 conquistas em 6 categorias, login 7 dias, toast e aba Missoes/Estatisticas. 56 unit + 10 e2e OK.",
+    "### F13 - 2026-11-27 00:06 - IN_PROGRESS\nIniciando audio procedural WebAudio (mixer, SFX e musica generativa).",
+    "### F13 - 2026-11-27 00:08 - DONE\nMixer WebAudio, 14 SFX sintetizados, musica generativa deterministica por bioma/chefe, mute por visibilidade e integracao em Configuracoes. 58 unit + 10 e2e OK."
   ]
 }

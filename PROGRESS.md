@@ -18,7 +18,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F10 | Guerra de Hordas | F09 | DONE | 2026-11-27 23:45 | 2026-11-27 23:51 |
 | F11 | Rainhas, Gemas, Loja e Skins | F10 | DONE | 2026-11-27 23:51 | 2026-11-27 23:58 |
 | F12 | Missões, Conquistas e Estatísticas | F11 | DONE | 2026-11-27 23:58 | 2026-11-27 00:06 |
-| F13 | Áudio procedural | F12 | TODO |  |  |
+| F13 | Áudio procedural | F12 | DONE | 2026-11-27 00:06 | 2026-11-27 00:08 |
 | F14 | i18n completo (5 idiomas) → **v1.0** | F13 | TODO |  |  |
 | F15 | Eventos sazonais | F14 | TODO |  |  |
 | F16 | Conteúdo máximo | F15 | TODO |  |  |
@@ -92,3 +92,9 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 
 ### F12 - 2026-11-27 00:06 - DONE
 25 missoes diarias, 70 conquistas em 6 categorias, login 7 dias, toast e aba Missoes/Estatisticas. 56 unit + 10 e2e OK.
+
+### F13 - 2026-11-27 00:06 - IN_PROGRESS
+Iniciando audio procedural WebAudio (mixer, SFX e musica generativa).
+
+### F13 - 2026-11-27 00:08 - DONE
+Mixer WebAudio, 14 SFX sintetizados, musica generativa deterministica por bioma/chefe, mute por visibilidade e integracao em Configuracoes. 58 unit + 10 e2e OK.

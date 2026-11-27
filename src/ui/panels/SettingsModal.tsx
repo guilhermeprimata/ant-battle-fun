@@ -1,4 +1,6 @@
 import { useState } from 'preact/hooks';
+import { audioMixer } from '../../audio/mixer';
+import { playSfx } from '../../audio/sfx';
 import { exportSave, importSave } from '../../core/save/save';
 import type { Simulation } from '../../core/sim/simulation';
 import { createInitialState } from '../../core/state/state';
@@ -86,6 +88,7 @@ export function SettingsModal({ sim, onClose, onMutate }: { sim: Simulation; onC
           value={st.musicVol}
           onInput={(e) => {
             st.musicVol = Number((e.target as HTMLInputElement).value);
+            audioMixer.setMusicVol(st.musicVol);
             onMutate();
           }}
         />
@@ -101,6 +104,8 @@ export function SettingsModal({ sim, onClose, onMutate }: { sim: Simulation; onC
           value={st.sfxVol}
           onInput={(e) => {
             st.sfxVol = Number((e.target as HTMLInputElement).value);
+            audioMixer.setSfxVol(st.sfxVol);
+            playSfx('click');
             onMutate();
           }}
         />

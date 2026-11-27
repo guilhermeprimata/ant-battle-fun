@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { audioMixer } from '../audio/mixer';
+import { musicPlayer } from '../audio/music';
+import { playSfx } from '../audio/sfx';
 import { D } from '../core/math/decimal';
 import { ensureDailyMissions } from '../core/missions/missions';
 import { applyOfflineProgress, type OfflineReport } from '../core/offline/offline';
@@ -72,6 +75,15 @@ export class DefenseScene extends Phaser.Scene {
     }
 
     ensureDailyMissions(this.sim.state, new Date().toISOString().slice(0, 10));
+    audioMixer.setMusicVol(this.sim.state.settings.musicVol);
+    audioMixer.setSfxVol(this.sim.state.settings.sfxVol);
+    musicPlayer.setContext(this.sim.state.biomeId, false);
+    const unlockAudio = (): void => {
+      if (audioMixer.init()) musicPlayer.start();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+
     this.drawMap(biome.id);
     this.sim.on((e) => {
       if (e.t === 'biomeChanged') {
@@ -79,12 +91,28 @@ export class DefenseScene extends Phaser.Scene {
         TextureFactory.generate(this, nb);
         this.cameras.main.setBackgroundColor(nb.palette.bg);
         this.drawMap(nb.id);
+        musicPlayer.setContext(nb.id, false);
         sceneBus.onBiomeBanner(nb.id);
         sceneBus.onTick();
       } else if (e.t === 'achievementUnlocked') {
+        playSfx('achievement');
         sceneBus.onAchievement(e.id, e.gems);
         sceneBus.onTick();
-      }
+      } else if (e.t === 'antPlaced') playSfx('place');
+      else if (e.t === 'antUpgraded') playSfx('upgrade');
+      else if (e.t === 'antSold') playSfx('sell');
+      else if (e.t === 'attack') playSfx(e.aoe ? 'aoe' : 'attack');
+      else if (e.t === 'enemyKilled') playSfx('kill');
+      else if (e.t === 'crumbCollected') playSfx('crumb');
+      else if (e.t === 'ability') playSfx('ability');
+      else if (e.t === 'bossSpawned') {
+        playSfx('boss');
+        musicPlayer.setContext(this.sim.state.biomeId, true);
+      } else if (e.t === 'waveCleared') {
+        playSfx('waveClear');
+        musicPlayer.setContext(this.sim.state.biomeId, false);
+      } else if (e.t === 'queenDamaged') playSfx('queenHit');
+      else if (e.t === 'swarmed') playSfx('swarm');
     });
     this.view = new WorldView(this, this.sim);
     this.hover = this.add.graphics().setDepth(1e6);
@@ -122,7 +150,9 @@ export class DefenseScene extends Phaser.Scene {
       if (!this.stress) saveToStorage(this.sim.state, Date.now());
     };
     const onVis = (): void => {
-      if (document.visibilityState === 'hidden') saveNow();
+      const hidden = document.visibilityState === 'hidden';
+      audioMixer.setHiddenMuted(hidden);
+      if (hidden) saveNow();
     };
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('beforeunload', saveNow);
