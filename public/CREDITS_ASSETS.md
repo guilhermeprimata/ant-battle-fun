@@ -24,3 +24,4 @@ All third-party assets used in **Ant Battle & Fun** are **CC0 1.0 Universal (Pub
 - 12 evolutionary Ant defender sprites, Queen Ant, Worker Ant, Swarm Minion & Anthill Citadel (`public/assets/sprites/*.webp`)
 - 16 Enemy bug & Boss sprites (`public/assets/sprites/enemy_*.webp`)
 - Nature props, sky parallax sprites & resource icons (`public/assets/props/*.webp`, `public/assets/icons/*.webp`)
+- Underground anthill cutaway diorama & 8 chamber props (`public/assets/colony/*.webp`)

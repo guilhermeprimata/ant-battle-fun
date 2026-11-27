@@ -101,4 +101,15 @@ export function queueRealAssets(scene: Phaser.Scene): void {
   load.image('img:sky:cloud', './assets/props/cloud.webp');
   load.image('img:sky:biplane', './assets/props/biplane.webp');
   load.image('img:sky:bird', './assets/props/bird.webp');
+
+  // Ninho subterraneo (ColonyScene): diorama em corte + 8 props de camaras
+  load.image('img:colony:bg', './assets/colony/colony_bg.webp');
+  load.image('img:colony:throne', './assets/colony/prop_throne.webp');
+  load.image('img:colony:workers', './assets/colony/prop_workers.webp');
+  load.image('img:colony:fungus', './assets/colony/prop_fungus.webp');
+  load.image('img:colony:nursery', './assets/colony/prop_nursery.webp');
+  load.image('img:colony:pantry', './assets/colony/prop_pantry.webp');
+  load.image('img:colony:barracks', './assets/colony/prop_barracks.webp');
+  load.image('img:colony:lantern', './assets/colony/prop_lantern.webp');
+  load.image('img:colony:crystal', './assets/colony/prop_crystal.webp');
 }

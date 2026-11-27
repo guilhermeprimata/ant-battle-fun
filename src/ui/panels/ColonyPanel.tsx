@@ -49,9 +49,19 @@ export function ColonyPanel({
         return (
           <div key={ch.id} class="abf-panel" style={{ gap: '4px' }}>
             <div class="abf-row">
-              <strong>
-                {t(`chamber.${ch.id}.name`)} · {t('stat.level', { n: lvl })}
-              </strong>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                <img
+                  src={`./assets/colony/prop_${ch.id}.webp`}
+                  alt=""
+                  width={30}
+                  height={30}
+                  aria-hidden="true"
+                  style={{ width: '30px', height: '30px', objectFit: 'contain', flexShrink: 0 }}
+                />
+                <strong>
+                  {t(`chamber.${ch.id}.name`)} · {t('stat.level', { n: lvl })}
+                </strong>
+              </div>
               <Button size="sm" variant={can ? 'accent' : 'default'} disabled={!can} onClick={() => { sim.buyChamber(ch.id, bulk); onMutate(); }}>
                 {capped ? 'MAX' : `🍃 ${formatNumber(cost, notation, locale)}`}
               </Button>

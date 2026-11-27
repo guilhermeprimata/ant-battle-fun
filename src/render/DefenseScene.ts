@@ -197,7 +197,10 @@ export class DefenseScene extends Phaser.Scene {
       if (v !== 'defense') ensureSecondaryScenes();
       this.cameras.main.setVisible(v === 'defense');
       this.input.enabled = v === 'defense';
-      this.colonyScene?.cameras?.main?.setVisible(v === 'colony');
+      if (this.colonyScene) {
+        this.colonyScene.cameras?.main?.setVisible(v === 'colony');
+        if (this.colonyScene.input) this.colonyScene.input.enabled = v === 'colony';
+      }
       this.warScene?.cameras?.main?.setVisible(v === 'war');
       if (v === 'colony') this.scene.bringToTop('Colony');
       if (v === 'war') this.scene.bringToTop('War');
