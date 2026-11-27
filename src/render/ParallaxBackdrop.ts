@@ -11,6 +11,7 @@ interface CloudObj {
 }
 
 interface BirdObj {
+  sprite: Phaser.GameObjects.Image | null;
   x: number;
   y: number;
   speed: number;
@@ -20,6 +21,7 @@ interface BirdObj {
 }
 
 interface PlaneObj {
+  sprite: Phaser.GameObjects.Image | null;
   x: number;
   y: number;
   speed: number;
@@ -57,7 +59,7 @@ const SKY_PALETTES: Record<string, { top: number; mid: number; hor: number; sun:
 
 /**
  * Fundo atmosferico com ceu em degradê, raios solares, 2 camadas de horizonte,
- * 5 camadas de nuvens em paralaxe, passaros animados, aviao retro, particulas
+ * 5 camadas de nuvens ilustradas em paralaxe, passaros, biplano retro, particulas
  * atmosfericas e sombras de nuvens deslizando sobre o terreno isometrico.
  */
 export class ParallaxBackdrop {
@@ -86,22 +88,24 @@ export class ParallaxBackdrop {
 
     this.initClouds();
     this.initSkyLife();
-    this.plane = { x: -120, y: 84, speed: 52, dir: 1, cooldown: 4 };
+    const hasPlane = scene.textures.exists('img:sky:biplane');
+    const planeSprite = hasPlane
+      ? scene.add.image(-140, 84, 'img:sky:biplane').setScrollFactor(0).setDepth(-1.81e6).setScale(0.56).setVisible(false)
+      : null;
+    this.plane = { sprite: planeSprite, x: -120, y: 84, speed: 54, dir: 1, cooldown: 3 };
     this.redrawSky();
   }
 
   private ensureCloudTextures(): void {
     const tex = this.scene.textures;
-    if (tex.exists('cloud:0')) return;
+    if (tex.exists('img:sky:cloud') || tex.exists('cloud:0')) return;
     const g = this.scene.make.graphics({ x: 0, y: 0 }, false);
     const r = new Rng(7711);
     for (let v = 0; v < 4; v++) {
       const w = 136;
       const h = 56;
-      // sombra inferior suave da nuvem
       g.fillStyle(0xcbd5e1, 0.72);
       g.fillEllipse(w * 0.5, h * 0.66, w * 0.74, h * 0.42);
-      // puffs principais
       g.fillStyle(0xffffff, 0.94);
       const puffs = 4 + (v % 3);
       for (let i = 0; i < puffs; i++) {
@@ -118,24 +122,26 @@ export class ParallaxBackdrop {
   }
 
   private initClouds(): void {
-    // 5 camadas de paralaxe (0 = mais distante/lenta, 4 = mais proxima/rapida)
+    const hasRealCloud = this.scene.textures.exists('img:sky:cloud');
     const layers = [
-      { parallax: 0.05, speed: 5, scale: 0.55, alpha: 0.35, yMin: 24, yMax: 78, count: 4 },
-      { parallax: 0.11, speed: 9, scale: 0.72, alpha: 0.46, yMin: 38, yMax: 112, count: 4 },
-      { parallax: 0.19, speed: 15, scale: 0.92, alpha: 0.56, yMin: 56, yMax: 148, count: 4 },
-      { parallax: 0.29, speed: 22, scale: 1.12, alpha: 0.65, yMin: 72, yMax: 185, count: 3 },
-      { parallax: 0.42, speed: 32, scale: 1.35, alpha: 0.42, yMin: 95, yMax: 220, count: 2 },
+      { parallax: 0.05, speed: 5, scale: 0.45, alpha: 0.42, yMin: 24, yMax: 78, count: 4 },
+      { parallax: 0.11, speed: 9, scale: 0.6, alpha: 0.52, yMin: 38, yMax: 112, count: 4 },
+      { parallax: 0.19, speed: 15, scale: 0.76, alpha: 0.62, yMin: 56, yMax: 148, count: 4 },
+      { parallax: 0.29, speed: 22, scale: 0.92, alpha: 0.7, yMin: 72, yMax: 185, count: 3 },
+      { parallax: 0.42, speed: 32, scale: 1.1, alpha: 0.48, yMin: 95, yMax: 220, count: 2 },
     ];
     for (let li = 0; li < layers.length; li++) {
       const cfg = layers[li]!;
       for (let i = 0; i < cfg.count; i++) {
         const bx = this.rng.next() * 1800 - 150;
         const by = cfg.yMin + this.rng.next() * (cfg.yMax - cfg.yMin);
+        const key = hasRealCloud ? 'img:sky:cloud' : `cloud:${(li + i) % 4}`;
         const img = this.scene.add
-          .image(bx, by, `cloud:${(li + i) % 4}`)
+          .image(bx, by, key)
           .setScrollFactor(0)
           .setDepth(-1.92e6 + li * 1000)
           .setScale(cfg.scale * (0.85 + this.rng.next() * 0.35))
+          .setFlipX(this.rng.next() < 0.5)
           .setAlpha(cfg.alpha);
         this.clouds.push({
           gfx: img,
@@ -159,13 +165,19 @@ export class ParallaxBackdrop {
   }
 
   private initSkyLife(): void {
-    for (let i = 0; i < 7; i++) {
+    const hasBird = this.scene.textures.exists('img:sky:bird');
+    for (let i = 0; i < 6; i++) {
+      const scale = 0.42 + this.rng.next() * 0.25;
+      const sp = hasBird
+        ? this.scene.add.image(0, 0, 'img:sky:bird').setScrollFactor(0).setDepth(-1.815e6).setScale(scale).setFlipX(true).setAlpha(0.88)
+        : null;
       this.birds.push({
+        sprite: sp,
         x: this.rng.next() * 1500,
         y: 52 + this.rng.next() * 140,
         speed: 28 + this.rng.next() * 24,
         wingPhase: this.rng.next() * 6.28,
-        scale: 0.7 + this.rng.next() * 0.65,
+        scale,
         parallax: 0.16 + this.rng.next() * 0.14,
       });
     }
@@ -192,7 +204,6 @@ export class ParallaxBackdrop {
     const h = Math.max(720, this.scene.scale.height);
     const pal = SKY_PALETTES[this.biomeId] ?? SKY_PALETTES.garden!;
 
-    // 1. Ceu em degradê suave (faixas) + Sol/Lua + raios de luz volumetricos
     this.skyGfx.clear();
     const bands = 16;
     for (let i = 0; i < bands; i++) {
@@ -202,7 +213,6 @@ export class ParallaxBackdrop {
       this.skyGfx.fillRect(0, (i / bands) * h, w, h / bands + 2);
     }
 
-    // disco solar/lunar + halo
     const sunX = w * 0.78;
     const sunY = h * 0.18;
     this.skyGfx.fillStyle(pal.sun, 0.14);
@@ -212,14 +222,12 @@ export class ParallaxBackdrop {
     this.skyGfx.fillStyle(pal.sun, 0.92);
     this.skyGfx.fillCircle(sunX, sunY, 34);
 
-    // raios solares diagonais sutis
     this.skyGfx.fillStyle(pal.sun, 0.06);
     for (let r = 0; r < 4; r++) {
       const sx = sunX - 20 + r * 14;
       this.skyGfx.fillTriangle(sx, sunY, sx - 260 - r * 70, h, sx - 160 - r * 60, h);
     }
 
-    // 2. Silhuetas de horizonte (longe e perto)
     this.horizonFar.clear();
     this.horizonFar.fillStyle(pal.hillFar, 0.55);
     const hillY = h * 0.44;
@@ -238,7 +246,6 @@ export class ParallaxBackdrop {
       this.horizonNear.fillEllipse(x + 60, h * 0.54 + 90, 340, 140);
     }
 
-    // colore nuvens levemente conforme o bioma
     const cloudTint = this.biomeId === 'desert' ? 0xffe8c2 : this.biomeId === 'city' ? 0xffb3c6 : this.biomeId === 'abyss' ? 0x9d4edd : 0xffffff;
     for (const c of this.clouds) c.gfx.setTint(cloudTint);
   }
@@ -251,11 +258,9 @@ export class ParallaxBackdrop {
     const scrollX = cam.scrollX;
     const scrollY = cam.scrollY;
 
-    // paralaxe do horizonte respondendo ao pan da camera
     this.horizonFar.setPosition(-scrollX * 0.08, -scrollY * 0.04);
     this.horizonNear.setPosition(-scrollX * 0.16, -scrollY * 0.08);
 
-    // 5 camadas de nuvens
     const speedScale = reduceMotion ? 0 : 1;
     for (const c of this.clouds) {
       c.baseX += c.speed * dt * speedScale;
@@ -265,45 +270,54 @@ export class ParallaxBackdrop {
       c.gfx.setPosition(px, py);
     }
 
-    // passaros, aviao retro e particulas atmosfericas
     this.lifeGfx.clear();
     const pal = SKY_PALETTES[this.biomeId] ?? SKY_PALETTES.garden!;
-    if (!reduceMotion && quality !== 'low') {
-      // passaros batendo asas
-      this.lifeGfx.lineStyle(2, 0x1c1917, 0.72);
-      for (const b of this.birds) {
-        b.x += b.speed * dt;
-        if (b.x > w + 80) {
-          b.x = -80;
-          b.y = 42 + ((b.y * 1.37) % 140);
-        }
-        const bx = b.x - scrollX * b.parallax;
-        const by = b.y - scrollY * b.parallax * 0.3 + Math.sin(time / 240 + b.wingPhase) * 4;
+    const showLife = !reduceMotion && quality !== 'low';
+
+    for (const b of this.birds) {
+      if (!showLife) {
+        b.sprite?.setVisible(false);
+        continue;
+      }
+      b.x += b.speed * dt;
+      if (b.x > w + 80) {
+        b.x = -80;
+        b.y = 42 + ((b.y * 1.37) % 140);
+      }
+      const bx = b.x - scrollX * b.parallax;
+      const by = b.y - scrollY * b.parallax * 0.3 + Math.sin(time / 220 + b.wingPhase) * 4.5;
+      if (b.sprite) {
+        const flapY = 0.78 + Math.abs(Math.sin(time / 120 + b.wingPhase)) * 0.32;
+        b.sprite.setVisible(true).setPosition(bx, by).setScale(b.scale, b.scale * flapY);
+      } else {
+        this.lifeGfx.lineStyle(2, 0x1c1917, 0.72);
         const flap = Math.sin(time / 110 + b.wingPhase) * 5 * b.scale;
-        const span = 7.5 * b.scale;
+        const span = 12 * b.scale;
         this.lifeGfx.lineBetween(bx - span, by - flap, bx, by);
         this.lifeGfx.lineBetween(bx, by, bx + span, by - flap);
       }
+    }
 
-      // aviao retro de helice cruzando as nuvens altas com rastro pontilhado
+    if (showLife) {
       if (this.plane.cooldown > 0) {
         this.plane.cooldown -= dt;
+        this.plane.sprite?.setVisible(false);
       } else {
         this.plane.x += this.plane.speed * this.plane.dir * dt;
         const px = this.plane.x - scrollX * 0.12;
-        const py = this.plane.y - scrollY * 0.05 + Math.sin(time / 350) * 2.5;
-        // rastro branco
-        this.lifeGfx.fillStyle(0xffffff, 0.42);
+        const py = this.plane.y - scrollY * 0.05 + Math.sin(time / 350) * 3;
+        this.lifeGfx.fillStyle(0xffffff, 0.45);
         for (let t = 1; t <= 8; t++) {
-          this.lifeGfx.fillCircle(px - this.plane.dir * t * 11, py + Math.sin(t) * 1.2, 2.2 - t * 0.18);
+          this.lifeGfx.fillCircle(px - this.plane.dir * (18 + t * 11), py + Math.sin(t) * 1.4, 2.6 - t * 0.22);
         }
-        // fuselagem cartoon retro
-        this.lifeGfx.fillStyle(0xd93829, 0.92);
-        this.lifeGfx.fillEllipse(px, py, 20, 6);
-        this.lifeGfx.fillStyle(0xffd23f, 0.95);
-        this.lifeGfx.fillRect(px - 3, py - 8, 6, 16);
-        this.lifeGfx.fillStyle(0xffffff, 0.9);
-        this.lifeGfx.fillCircle(px + this.plane.dir * 9, py, 2.4);
+        if (this.plane.sprite) {
+          this.plane.sprite.setVisible(true).setPosition(px, py).setFlipX(this.plane.dir === -1);
+        } else {
+          this.lifeGfx.fillStyle(0xd93829, 0.92);
+          this.lifeGfx.fillEllipse(px, py, 20, 6);
+          this.lifeGfx.fillStyle(0xffd23f, 0.95);
+          this.lifeGfx.fillRect(px - 3, py - 8, 6, 16);
+        }
 
         if ((this.plane.dir === 1 && this.plane.x > w + 260) || (this.plane.dir === -1 && this.plane.x < -260)) {
           this.plane.dir = this.plane.dir === 1 ? -1 : 1;
@@ -313,7 +327,6 @@ export class ParallaxBackdrop {
         }
       }
 
-      // polen / vagalumes / faiscas flutuando
       const moteCap = quality === 'high' ? this.motes.length : 10;
       for (let i = 0; i < moteCap; i++) {
         const m = this.motes[i]!;
@@ -323,11 +336,12 @@ export class ParallaxBackdrop {
         this.lifeGfx.fillStyle(pal.mote, m.alpha * pulse);
         this.lifeGfx.fillCircle(m.x, m.y, m.size);
       }
+    } else {
+      this.plane.sprite?.setVisible(false);
     }
 
-    // sombras suaves de nuvens deslizando sobre o mapa isometrico
     this.shadowGfx.clear();
-    if (!reduceMotion && quality !== 'low') {
+    if (showLife) {
       this.shadowGfx.fillStyle(0x09160a, 0.09);
       for (const cs of this.cloudShadows) {
         cs.x += cs.speed * dt;

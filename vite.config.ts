@@ -18,7 +18,7 @@ function offlinePwaPlugin(): Plugin {
           const p = path.join(dir, f.name);
           const r = rel ? `${rel}/${f.name}` : f.name;
           if (f.isDirectory()) walk(p, r);
-          else if (r !== 'sw.js' && r !== '_headers') urls.add(`/${r}`);
+          else if (r !== 'sw.js' && r !== '_headers' && !r.startsWith('assets/audio/music/')) urls.add(`/${r}`);
         }
       };
       walk(dist);
@@ -40,7 +40,18 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   const key = url.pathname === '/' ? '/index.html' : url.pathname;
   e.respondWith(
-    caches.match(key).then((hit) => hit || fetch(e.request).catch(() => caches.match('/index.html'))),
+    caches.match(key).then((hit) => {
+      if (hit) return hit;
+      return fetch(e.request)
+        .then((res) => {
+          if (res && res.ok && url.pathname.startsWith('/assets/')) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('/index.html'));
+    }),
   );
 });
 `;

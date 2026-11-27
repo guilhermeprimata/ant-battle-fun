@@ -208,6 +208,9 @@ export function SettingsModal({ sim, onClose, onMutate }: { sim: Simulation; onC
         <div class="abf-panel" data-testid="credits-box">
           <strong>Ant Battle &amp; Fun</strong>
           <span class="abf-muted">{t('credits.body')}</span>
+          <span class="abf-muted" style={{ fontSize: '0.78em' }}>
+            CC0 Assets: Kenney.nl (Isometric Landscape, UI Pack, Game Icons, UI/RPG/Digital SFX) · Music (CC0): Dylan_B (Flowerbed Fields), fluffrabbit (Happy Adventure), Juhani Junkala (Epic Boss Battle).
+          </span>
         </div>
       )}
 

@@ -29,6 +29,44 @@ test('Tela inicial retro 70s/80s, Hiscores, TTFF 1-clique diegetico e retry <300
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/visual-parallax-3d.png' });
 
+  // 2b. Verifica clique REAL no canvas (sem bypass de debug!) para posicionar formigas
+  const pt44 = await page.evaluate(() => {
+    const game = (window as unknown as { __abf: { game: { scene: { getScene: (k: string) => { cameras: { main: { scrollX: number; scrollY: number; zoom: number; width: number; height: number } } } } } } }).__abf.game;
+    const cam = game.scene.getScene('Defense').cameras.main;
+    // tile (4,4) -> toScreen(4,4) = (0, 128)
+    const wx = 0;
+    const wy = 128;
+    const sx = (wx - cam.scrollX - cam.width / 2) * cam.zoom + cam.width / 2;
+    const sy = (wy - cam.scrollY - cam.height / 2) * cam.zoom + cam.height / 2;
+    return { sx, sy };
+  });
+  await page.mouse.click(pt44.sx, pt44.sy);
+  await page.waitForTimeout(150);
+  const countAfterFirstClick = await page.evaluate(
+    () => (window as unknown as { __abf: { debug: { sim: { state: { ants: unknown[] } } } } }).__abf.debug.sim.state.ants.length,
+  );
+  expect(countAfterFirstClick).toBe(1);
+
+  // Modo pincel: fecha painel do tile, escolhe Soldada no painel lateral e clica em (6,4) no canvas!
+  await page.getByRole('button', { name: '✕' }).click();
+  await page.getByRole('button', { name: /Soldada/ }).first().click();
+  const pt64 = await page.evaluate(() => {
+    const game = (window as unknown as { __abf: { game: { scene: { getScene: (k: string) => { cameras: { main: { scrollX: number; scrollY: number; zoom: number; width: number; height: number } } } } } } }).__abf.game;
+    const cam = game.scene.getScene('Defense').cameras.main;
+    // tile (6,4) -> toScreen(6,4) = ((6-4)*32, (6+4)*16) = (64, 160)
+    const wx = 64;
+    const wy = 160;
+    const sx = (wx - cam.scrollX - cam.width / 2) * cam.zoom + cam.width / 2;
+    const sy = (wy - cam.scrollY - cam.height / 2) * cam.zoom + cam.height / 2;
+    return { sx, sy };
+  });
+  await page.mouse.click(pt64.sx, pt64.sy);
+  await page.waitForTimeout(150);
+  const countAfterBrushClick = await page.evaluate(
+    () => (window as unknown as { __abf: { debug: { sim: { state: { ants: unknown[] } } } } }).__abf.debug.sim.state.ants.length,
+  );
+  expect(countAfterBrushClick).toBe(2);
+
   // 3. Dispara derrota da Rainha e valida loop de reinicio instantaneo (<300ms)
   await page.evaluate(() => {
     const dbg = (window as unknown as {

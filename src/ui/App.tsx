@@ -30,6 +30,7 @@ import { WarPanel } from './panels/WarPanel';
 type TabId = 'defense' | 'colony' | 'ants' | 'war' | 'research' | 'queens' | 'shop' | 'missions';
 
 const selectedTile = signal<Pt | null>(null);
+const placementBrush = signal<string | null>(null);
 const activeTab = signal<TabId>('defense');
 const uiTick = signal(0);
 
@@ -91,6 +92,10 @@ export function App() {
       sceneBus.setView('defense');
       setSheetCollapsed(false);
     };
+    sceneBus.onBrushChanged = (antId) => {
+      placementBrush.value = antId;
+      uiTick.value++;
+    };
     sceneBus.onTick = () => {
       uiTick.value++;
     };
@@ -136,6 +141,11 @@ export function App() {
       } else if (ev.key === 'Escape') {
         setShowSettings(false);
         setShowEvent(false);
+        if (placementBrush.value) {
+          placementBrush.value = null;
+          sceneBus.setBrush(null);
+          uiTick.value++;
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -159,6 +169,10 @@ export function App() {
     if (LOCKED_TABS.includes(id)) return;
     activeTab.value = id;
     setSheetCollapsed(false);
+    if (id !== 'defense' && placementBrush.value) {
+      placementBrush.value = null;
+      sceneBus.setBrush(null);
+    }
     sceneBus.setView(id === 'colony' ? 'colony' : 'defense');
   };
 
@@ -195,6 +209,13 @@ export function App() {
         <DefensePanel
           sim={sim}
           tile={selectedTile.value}
+          brushAnt={placementBrush.value}
+          onSelectBrush={(antId) => {
+            placementBrush.value = antId;
+            if (antId) selectedTile.value = null;
+            sceneBus.setBrush(antId);
+            mutate();
+          }}
           onSelectTile={(pt) => (selectedTile.value = pt)}
           onMutate={mutate}
           notation={notation}

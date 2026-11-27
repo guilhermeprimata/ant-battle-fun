@@ -74,6 +74,7 @@
   display: flex;
   justify-content: flex-end;
   min-height: 0;
+  pointer-events: none;
 }
 
 .abf-sidebar {
@@ -164,6 +165,16 @@
   padding: 4px 9px;
   font-size: 0.85em;
   box-shadow: 0 3px 0 #1b1109, inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+}
+
+.abf-brush-btn {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.abf-brush-btn.active {
+  outline: 2.5px solid #fff6b3;
+  outline-offset: 1px;
 }
 
 .abf-btn-hero {
@@ -393,6 +404,27 @@ textarea:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 45%;
+}
+
+.abf-title-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0) 45%, rgba(16, 8, 3, 0.56) 100%),
+    linear-gradient(180deg, rgba(16, 12, 28, 0.34) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0) 68%, rgba(15, 22, 9, 0.62) 100%);
+}
+
+.abf-title-frame {
+  position: absolute;
+  inset: 14px;
+  z-index: 1;
+  pointer-events: none;
+  border: 4px solid rgba(255, 210, 63, 0.78);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 3px rgba(27, 17, 9, 0.72), 0 0 0 3px rgba(27, 17, 9, 0.65);
 }
 
 .abf-title-content {
@@ -406,15 +438,15 @@ textarea:focus-visible {
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  padding: 28px 20px 26px;
-  max-width: 760px;
+  padding: 18px 20px 20px;
+  max-width: 780px;
 }
 
 .abf-title-top {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
 }
 
 .abf-title-bottom {
@@ -463,15 +495,15 @@ textarea:focus-visible {
 
 .abf-title-tagline {
   margin: 0;
-  padding: 6px 14px;
-  background: rgba(24, 14, 7, 0.82);
+  padding: 4px 14px;
+  background: rgba(24, 14, 7, 0.8);
   border: 2px solid #ffd23f;
   border-radius: 10px 7px 11px 8px;
   color: #fff6d6;
   font-weight: 800;
-  font-size: 0.98em;
-  box-shadow: 0 4px 0 #1b1109;
-  max-width: 520px;
+  font-size: 0.88em;
+  box-shadow: 0 3px 0 #1b1109;
+  max-width: 660px;
 }
 
 .abf-title-actions {

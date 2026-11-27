@@ -29,11 +29,11 @@ export function midiToHz(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
 }
 
-/** Sequenciador deterministico: mesmo seed + bioma + boss gera exatamente a mesma sequencia. */
+/** Sequenciador deterministico (usado em testes e fallback offline). */
 export function generateBiomeTrack(biomeId: string, seed: number, bossActive = false, steps = 32): BiomeTrack {
   const spec = BIOME_SCALES[biomeId] ?? BIOME_SCALES.garden!;
   const bpm = bossActive ? Math.round(spec.bpm * 1.22) : spec.bpm;
-  const stepDur = 60 / bpm / 2; // colcheias
+  const stepDur = 60 / bpm / 2;
   const rng = new Rng(hashString(`${biomeId}:${seed}:${bossActive ? 'boss' : 'calm'}`));
   const notes: NoteEvent[] = [];
   let cursor = 0;
@@ -58,34 +58,138 @@ export function generateBiomeTrack(biomeId: string, seed: number, bossActive = f
   return { biomeId, bpm, notes };
 }
 
+type MusicTrackId = 'bgm_garden' | 'bgm_adventure' | 'bgm_boss';
+
+function pickTrackId(biomeId: string, bossActive: boolean): MusicTrackId {
+  if (bossActive) return 'bgm_boss';
+  if (biomeId === 'garden' || biomeId === 'forest' || biomeId === 'jungle') return 'bgm_garden';
+  return 'bgm_adventure';
+}
+
+/**
+ * Tocador de trilha sonora real CC0 (OpenGameArt: Flowerbed Fields, Happy Adventure, Epic Boss Battle)
+ * com troca fluida por bioma/chefe e fallback automatico para o sequenciador procedural.
+ */
 export class ProceduralMusicPlayer {
   private biomeId = 'garden';
   private bossActive = false;
   private track: BiomeTrack = generateBiomeTrack('garden', 1, false);
   private stepIdx = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private running = false;
+  private buffers = new Map<MusicTrackId, AudioBuffer>();
+  private loading = new Set<MusicTrackId>();
+  private activeSource: AudioBufferSourceNode | null = null;
+  private activeTrackId: MusicTrackId | null = null;
 
   setContext(biomeId: string, bossActive: boolean): void {
     if (this.biomeId === biomeId && this.bossActive === bossActive) return;
     this.biomeId = biomeId;
     this.bossActive = bossActive;
     this.track = generateBiomeTrack(biomeId, 1, bossActive);
-    if (this.timer) {
-      this.stop();
-      this.start();
+    if (this.running) {
+      this.syncRealTrack();
     }
   }
 
   start(): void {
-    if (this.timer || typeof window === 'undefined') return;
+    if (this.running || typeof window === 'undefined') return;
+    this.running = true;
+    this.syncRealTrack();
+  }
+
+  stop(): void {
+    this.running = false;
+    this.stopFallbackTimer();
+    this.stopRealSource();
+  }
+
+  private stopRealSource(): void {
+    if (this.activeSource) {
+      try {
+        this.activeSource.stop();
+      } catch {
+        // ignore
+      }
+      this.activeSource.disconnect();
+      this.activeSource = null;
+      this.activeTrackId = null;
+    }
+  }
+
+  private stopFallbackTimer(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private startFallbackTimer(): void {
+    if (this.timer || !this.running) return;
     const ms = Math.round((60 / this.track.bpm / 2) * 1000);
     this.timer = setInterval(() => this.tickNote(), ms);
   }
 
-  stop(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
+  private syncRealTrack(): void {
+    const wanted = pickTrackId(this.biomeId, this.bossActive);
+    if (this.activeTrackId === wanted && this.activeSource) return;
+
+    const ctx = audioMixer.context;
+    const out = audioMixer.musicOut;
+    if (!ctx || !out || typeof fetch === 'undefined') {
+      this.startFallbackTimer();
+      return;
+    }
+
+    const buf = this.buffers.get(wanted);
+    if (buf) {
+      this.playBufferLoop(wanted, buf);
+      return;
+    }
+
+    // Inicia carregamento assincrono da faixa CC0
+    if (!this.loading.has(wanted)) {
+      this.loading.add(wanted);
+      void fetch(`./assets/audio/music/${wanted}.mp3`)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((arr) => (arr ? ctx.decodeAudioData(arr) : null))
+        .then((decoded) => {
+          this.loading.delete(wanted);
+          if (!decoded) {
+            this.startFallbackTimer();
+            return;
+          }
+          this.buffers.set(wanted, decoded);
+          if (this.running && pickTrackId(this.biomeId, this.bossActive) === wanted) {
+            this.playBufferLoop(wanted, decoded);
+          }
+        })
+        .catch(() => {
+          this.loading.delete(wanted);
+          this.startFallbackTimer();
+        });
+    }
+  }
+
+  private playBufferLoop(id: MusicTrackId, buf: AudioBuffer): void {
+    const ctx = audioMixer.context;
+    const out = audioMixer.musicOut;
+    if (!ctx || !out) return;
+    this.stopFallbackTimer();
+    this.stopRealSource();
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = ctx.createGain();
+      g.gain.value = 0.85;
+      src.connect(g);
+      g.connect(out);
+      src.start();
+      this.activeSource = src;
+      this.activeTrackId = id;
+    } catch {
+      this.startFallbackTimer();
     }
   }
 
@@ -98,7 +202,6 @@ export class ProceduralMusicPlayer {
     if (!ev) return;
 
     const now = ctx.currentTime;
-    // melodia leve
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = this.bossActive ? 'sawtooth' : 'triangle';
@@ -112,7 +215,6 @@ export class ProceduralMusicPlayer {
     osc.start(now);
     osc.stop(now + ev.durSec + 0.02);
 
-    // baixo nos tempos fortes
     if (step % 4 === 0) {
       const bass = ctx.createOscillator();
       const bg = ctx.createGain();

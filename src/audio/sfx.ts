@@ -20,6 +20,42 @@ export const SFX_KINDS = [
 export type SfxKind = (typeof SFX_KINDS)[number];
 
 const lastPlayed: Partial<Record<SfxKind, number>> = {};
+const bufferCache = new Map<SfxKind, AudioBuffer>();
+let preloadStarted = false;
+
+/** Carrega os 14 efeitos sonoros reais Kenney.nl (CC0) de forma assincrona com fallback WebAudio. */
+export function preloadSfxAssets(): void {
+  if (preloadStarted || typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  const ctx = audioMixer.context;
+  if (!ctx) return;
+  preloadStarted = true;
+  for (const kind of SFX_KINDS) {
+    void fetch(`./assets/audio/sfx/${kind}.mp3`)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((arr) => (arr ? ctx.decodeAudioData(arr) : null))
+      .then((buf) => {
+        if (buf) bufferCache.set(kind, buf);
+      })
+      .catch(() => {});
+  }
+}
+
+const SFX_GAIN: Record<SfxKind, number> = {
+  click: 0.55,
+  place: 0.72,
+  upgrade: 0.65,
+  sell: 0.62,
+  attack: 0.24,
+  aoe: 0.52,
+  kill: 0.36,
+  crumb: 0.65,
+  ability: 0.7,
+  boss: 0.85,
+  waveClear: 0.72,
+  queenHit: 0.75,
+  achievement: 0.72,
+  swarm: 0.75,
+};
 
 function tone(
   ctx: AudioContext,
@@ -69,11 +105,35 @@ export function playSfx(kind: SfxKind): void {
   const ctx = audioMixer.context;
   const out = audioMixer.sfxOut;
   if (!ctx || !out || audioMixer.getSfxVol() <= 0) return;
+  if (!preloadStarted) preloadSfxAssets();
+
   const now = performance.now();
   const minGap = kind === 'attack' || kind === 'kill' ? 75 : 35;
   if (lastPlayed[kind] !== undefined && now - lastPlayed[kind]! < minGap) return;
   lastPlayed[kind] = now;
 
+  // Toca sample real Kenney.nl CC0 se ja decodificado
+  const cached = bufferCache.get(kind);
+  if (cached) {
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = cached;
+      // leve variacao organica de pitch em sons repetitivos
+      if (kind === 'attack' || kind === 'kill' || kind === 'place') {
+        src.playbackRate.value = 0.94 + ((Math.floor(now) % 13) / 100);
+      }
+      const g = ctx.createGain();
+      g.gain.value = SFX_GAIN[kind];
+      src.connect(g);
+      g.connect(out);
+      src.start();
+      return;
+    } catch {
+      // cai no fallback sintetizado abaixo
+    }
+  }
+
+  // Fallback procedural WebAudio (instantaneo antes do preload ou em testes)
   switch (kind) {
     case 'click':
       tone(ctx, out, 'triangle', 520, 380, 0.045, 0.2);

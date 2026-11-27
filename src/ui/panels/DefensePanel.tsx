@@ -10,9 +10,24 @@ import { Button, Panel } from '../components/Primitives';
 
 const PRIOS: Priority[] = ['first', 'strongest', 'weakest', 'air'];
 
+function AntThumb({ id, size = 26 }: { id: string; size?: number }) {
+  return (
+    <img
+      src={`./assets/sprites/ant_${id}.webp`}
+      alt=""
+      width={size}
+      height={size}
+      aria-hidden="true"
+      style={{ width: `${size}px`, height: `${size}px`, objectFit: 'contain', flexShrink: 0 }}
+    />
+  );
+}
+
 export function DefensePanel({
   sim,
   tile,
+  brushAnt,
+  onSelectBrush,
   onSelectTile,
   onMutate,
   notation,
@@ -20,6 +35,8 @@ export function DefensePanel({
 }: {
   sim: Simulation;
   tile: Pt | null;
+  brushAnt: string | null;
+  onSelectBrush: (antId: string | null) => void;
   onSelectTile: (t: Pt | null) => void;
   onMutate: () => void;
   notation: Notation;
@@ -49,7 +66,8 @@ export function DefensePanel({
       <div data-testid="tile-panel">
         <Panel title={`${t(`ant.${ant.def}.name`)}${evoKey ? ` (${t(`evo.${ant.def}.${evoKey}`)})` : ''} · ${t('stat.level', { n: ant.level })}`}>
           <div class="abf-row">
-            <span class="abf-quote">“{t(`ant.${ant.def}.quote`)}”</span>
+            <AntThumb id={ant.def} size={36} />
+            <span class="abf-quote" style={{ flex: 1 }}>“{t(`ant.${ant.def}.quote`)}”</span>
             <Button size="sm" onClick={() => onSelectTile(null)}>
               ✕
             </Button>
@@ -158,6 +176,7 @@ export function DefensePanel({
                     onMutate();
                   }}
                 >
+                  <AntThumb id={a.id} size={24} />
                   <span>{t(`ant.${a.id}.name`)}</span>
                   <span style={{ marginLeft: 'auto', fontSize: '0.88em' }}>
                     {a.cost}🍃 · {a.larvae}🥚
@@ -171,10 +190,45 @@ export function DefensePanel({
     );
   }
 
+  // Modo rapido (Pincel): permite escolher qualquer formiga direto aqui e clicar em qualquer espaco destacado no mapa!
+  const larvaeFree = sim.larvaeAvailable();
   return (
     <Panel title={t('tab.defense')}>
-      <span class="abf-muted">{t('hud.tapTile')}</span>
-      <span style={{ fontSize: '0.88em' }}>{t('hud.deployed', { n: s.ants.length })}</span>
+      <div class="abf-row">
+        <span class="abf-muted">{t('hud.deployed', { n: s.ants.length })}</span>
+        {brushAnt && (
+          <Button size="sm" variant="danger" onClick={() => onSelectBrush(null)}>
+            ✕
+          </Button>
+        )}
+      </div>
+      <span class="abf-muted" style={{ fontSize: '0.82em' }}>
+        {brushAnt ? `🎯 ${t(`ant.${brushAnt}.name`)} — ${t('hud.tapTile')}` : t('hud.tapTile')}
+      </span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+        {ANTS.map((a) => {
+          const affordable = s.food.gte(a.cost) && larvaeFree >= a.larvae;
+          const active = brushAnt === a.id;
+          return (
+            <Button
+              key={a.id}
+              size="sm"
+              variant={active ? 'accent' : 'default'}
+              disabled={!affordable && !active}
+              className={active ? 'abf-brush-btn active' : 'abf-brush-btn'}
+              onClick={() => onSelectBrush(active ? null : a.id)}
+            >
+              <AntThumb id={a.id} size={22} />
+              <span style={{ textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {t(`ant.${a.id}.name`)}{a.blocker ? ' 🛡️' : ''}
+              </span>
+              <span style={{ marginLeft: 'auto', fontSize: '0.84em', opacity: 0.92 }}>
+                {a.cost}🍃 · {a.larvae}🥚
+              </span>
+            </Button>
+          );
+        })}
+      </div>
     </Panel>
   );
 }

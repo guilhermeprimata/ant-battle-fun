@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { audioMixer } from '../audio/mixer';
 import { musicPlayer } from '../audio/music';
-import { playSfx } from '../audio/sfx';
+import { playSfx, preloadSfxAssets } from '../audio/sfx';
 import { D } from '../core/math/decimal';
 import { syncSeasonalEvent } from '../core/events/events';
 import { ensureDailyMissions } from '../core/missions/missions';
@@ -15,6 +15,7 @@ import { Rng } from '../core/math/rng';
 import { detectBrowserLocale, LOCALES, setLocale, type Locale } from '../i18n';
 import { recordHiscore } from '../platform/hiscores';
 import { clearStorage, loadFromStorage, saveToStorage } from '../platform/storage';
+import { BIOME_TILE_TINTS, PROP_SPRITES, queueRealAssets } from './AssetManifest';
 import { ParallaxBackdrop } from './ParallaxBackdrop';
 import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
 import { WorldView } from './WorldView';
@@ -36,6 +37,8 @@ export const sceneBus = {
   onAchievement: (_id: string, _gems: number) => {},
   onQueenDefeated: (_failedWave: number, _fellTo: number) => {},
   startNewGame: (_withTutorial?: boolean) => {},
+  setBrush: (_antId: string | null) => {},
+  onBrushChanged: (_antId: string | null) => {},
   hasExistingSave: false,
   showTitleInitially: false,
   pendingOffline: null as OfflineReport | null,
@@ -49,8 +52,12 @@ export class DefenseScene extends Phaser.Scene {
   private acc = 0;
   private saveAcc = 0;
   private hover!: Phaser.GameObjects.Graphics;
+  private padsGfx!: Phaser.GameObjects.Graphics;
   private guideGfx!: Phaser.GameObjects.Graphics;
   private guideGhost!: Phaser.GameObjects.Image;
+  private brushGhost!: Phaser.GameObjects.Image;
+  private brushAntId: string | null = null;
+  private hoveredTile: Pt | null = null;
   private stress = false;
   private lastTap = 0;
   private dragMoved = false;
@@ -64,13 +71,16 @@ export class DefenseScene extends Phaser.Scene {
     super('Defense');
   }
 
+  preload(): void {
+    queueRealAssets(this);
+  }
+
   create(): void {
     const params = new URLSearchParams(window.location.search);
     this.stress = params.has('stress');
 
     const loaded = !this.stress && !params.has('reset') ? loadFromStorage() : null;
     sceneBus.hasExistingSave = Boolean(loaded);
-    // Tela inicial retro 70s/80s aparece no acesso limpo (/) ou via ?title=1; testes com ?reset=1/?stress=1/?event=/?lang= entram direto
     sceneBus.showTitleInitially =
       params.has('title') ||
       (!params.has('reset') && !params.has('demo') && !params.has('stress') && !params.has('event') && !params.has('lang') && !params.has('tutorial'));
@@ -79,7 +89,7 @@ export class DefenseScene extends Phaser.Scene {
     const biome = getBiome(initialBiomeId);
     const world = buildWorld(initialBiomeId);
 
-    // Carregamento progressivo: gera apenas bioma ativo + entidades base sincronamente
+    // Mantem texturas procedurais leves como fallback + efeitos (shadow, proj, particle)
     TextureFactory.generate(this, biome);
     this.cameras.main.setBackgroundColor(biome.palette.bg);
     this.backdrop = new ParallaxBackdrop(this, biome.id);
@@ -98,7 +108,6 @@ export class DefenseScene extends Phaser.Scene {
       const chosen = qLang && LOCALES.includes(qLang) ? qLang : detectBrowserLocale();
       init.settings.locale = chosen;
       setLocale(chosen);
-      // Onboarding diegetico sem modais bloqueantes por padrao; cutscene completa via ?tutorial=1
       if (params.has('tutorial')) {
         init.tutorialActive = true;
       }
@@ -114,7 +123,10 @@ export class DefenseScene extends Phaser.Scene {
     musicPlayer.setContext(this.sim.state.biomeId, false);
 
     const unlockAudio = (): void => {
-      if (audioMixer.init()) musicPlayer.start();
+      if (audioMixer.init()) {
+        preloadSfxAssets();
+        musicPlayer.start();
+      }
     };
     window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
     window.addEventListener('keydown', unlockAudio, { once: true, capture: true });
@@ -122,9 +134,33 @@ export class DefenseScene extends Phaser.Scene {
     this.drawMap(biome.id);
     this.wireSimEvents();
     this.view = new WorldView(this, this.sim);
+    this.padsGfx = this.add.graphics().setDepth(-5e5 + 10);
     this.hover = this.add.graphics().setDepth(1e6);
     this.guideGfx = this.add.graphics().setDepth(1e6 + 5);
-    this.guideGhost = this.add.image(0, 0, 'ant:soldier:0').setDepth(1e6 + 6).setAlpha(0.6).setVisible(false);
+    const soldierKey = this.textures.exists('img:ant:soldier') ? 'img:ant:soldier' : 'ant:soldier:0';
+    this.guideGhost = this.add
+      .image(0, 0, soldierKey)
+      .setDepth(1e6 + 6)
+      .setScale(this.textures.exists('img:ant:soldier') ? 0.56 : 1)
+      .setAlpha(0.65)
+      .setVisible(false);
+    this.brushGhost = this.add
+      .image(0, 0, soldierKey)
+      .setDepth(1e6 + 7)
+      .setScale(this.textures.exists('img:ant:soldier') ? 0.58 : 1)
+      .setAlpha(0.78)
+      .setVisible(false);
+
+    sceneBus.setBrush = (antId) => {
+      this.brushAntId = antId;
+      if (antId) {
+        const k = this.textures.exists(`img:ant:${antId}`) ? `img:ant:${antId}` : `ant:${antId}:0`;
+        this.brushGhost.setTexture(k).setScale(this.textures.exists(`img:ant:${antId}`) ? 0.58 : 1);
+      } else {
+        this.brushGhost.setVisible(false);
+      }
+      this.drawHover(this.hoveredTile);
+    };
 
     this.setupCamera(biome.size);
     this.setupInput(biome.size);
@@ -179,6 +215,8 @@ export class DefenseScene extends Phaser.Scene {
       this.sim.state = fresh;
       this.sim.setWorld(buildWorld('garden'));
       sceneBus.hasExistingSave = false;
+      this.brushAntId = null;
+      sceneBus.onBrushChanged(null);
       setView('defense');
       playSfx('click');
       sceneBus.onTick();
@@ -300,34 +338,63 @@ export class DefenseScene extends Phaser.Scene {
     const rng = new Rng(77 + biome.id.length * 13);
     const pfx = `${biome.id}:`;
     const ev = EVENT_MAP[this.sim.state.activeEventId];
+    const hasKenneyTiles = this.textures.exists('img:tile:grass') && this.textures.exists('img:tile:path') && this.textures.exists('img:tile:build');
+    const tints = BIOME_TILE_TINTS[biome.id] ?? BIOME_TILE_TINTS.garden!;
+
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const k = `${x},${y}`;
-        const key = path.has(k)
-          ? `${pfx}tile:path`
-          : build.has(k)
-            ? `${pfx}tile:build`
-            : `${pfx}tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
+        const isPath = path.has(k);
+        const isBuild = build.has(k);
         const p = toScreen(x, y);
-        // sutil variacao de elevacao organica em tiles de vegetacao
-        const elev = !path.has(k) && !build.has(k) ? ((x * 5 + y * 11) % 3) - 1 : 0;
-        const img = this.add
-          .image(p.x, p.y + elev, key)
-          .setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK))
-          .setDepth(-1e6 + p.y);
-        if (ev) img.setTint(ev.tintHex);
+        const elev = !isPath && !isBuild ? ((x * 5 + y * 11) % 3) - 1 : 0;
+
+        let img: Phaser.GameObjects.Image;
+        if (hasKenneyTiles) {
+          const useAlt = (x + y) % 2 === 1;
+          const tileKey = isPath ? 'img:tile:path' : isBuild ? 'img:tile:build' : useAlt ? 'img:tile:grass_alt' : 'img:tile:grass';
+          // Kenney 64x48: diamante superior tem 32px -> centro em y=16 -> originY = 16/48 = 1/3
+          img = this.add
+            .image(p.x, p.y + elev, tileKey)
+            .setOrigin(0.5, 16 / 48)
+            .setDepth(-1e6 + p.y);
+          const baseTint = isPath ? tints.path : isBuild ? tints.build : useAlt ? tints.grassAlt : tints.grass;
+          if (ev) img.setTint(ev.tintHex);
+          else if (baseTint !== 0xffffff) img.setTint(baseTint);
+        } else {
+          const key = isPath ? `${pfx}tile:path` : isBuild ? `${pfx}tile:build` : `${pfx}tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
+          img = this.add
+            .image(p.x, p.y + elev, key)
+            .setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK))
+            .setDepth(-1e6 + p.y);
+          if (ev) img.setTint(ev.tintHex);
+        }
         this.mapObjs.push(img);
 
         const nearQueen = Math.abs(x - biome.queen.x) + Math.abs(y - biome.queen.y) < 3;
-        if (!path.has(k) && !build.has(k) && !nearQueen && rng.next() < 0.24) {
-          const decoKind = rng.pick(DECO_KINDS);
-          const deco = this.add
-            .image(p.x + (rng.next() - 0.5) * 18, p.y + elev + 2, `${pfx}deco:${decoKind}`)
-            .setOrigin(0.5, 0.92)
-            .setScale(0.85 + rng.next() * 0.35)
-            .setFlipX(rng.next() < 0.5)
-            .setDepth(depthOf(p.y, 2));
-          this.mapObjs.push(deco);
+        if (!isPath && !isBuild && !nearQueen && rng.next() < 0.22) {
+          const propName = rng.pick(PROP_SPRITES);
+          const realPropKey = `img:prop:${propName}`;
+          if (this.textures.exists(realPropKey)) {
+            const deco = this.add
+              .image(p.x + (rng.next() - 0.5) * 14, p.y + elev + 3, realPropKey)
+              .setOrigin(0.5, 0.88)
+              .setScale(0.46 + rng.next() * 0.16)
+              .setFlipX(rng.next() < 0.5)
+              .setDepth(depthOf(p.y, 2));
+            if (biome.id === 'abyss') deco.setTint(0xc77dff);
+            else if (biome.id === 'desert') deco.setTint(0xf2cc8f);
+            this.mapObjs.push(deco);
+          } else {
+            const decoKind = rng.pick(DECO_KINDS);
+            const deco = this.add
+              .image(p.x + (rng.next() - 0.5) * 18, p.y + elev + 2, `${pfx}deco:${decoKind}`)
+              .setOrigin(0.5, 0.92)
+              .setScale(0.85 + rng.next() * 0.35)
+              .setFlipX(rng.next() < 0.5)
+              .setDepth(depthOf(p.y, 2));
+            this.mapObjs.push(deco);
+          }
         }
       }
     }
@@ -354,8 +421,13 @@ export class DefenseScene extends Phaser.Scene {
       cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), 0.6, 2));
     });
 
-    this.input.on('pointerdown', () => {
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       this.dragMoved = false;
+      if (p.rightButtonDown() && this.brushAntId) {
+        this.brushAntId = null;
+        this.brushGhost.setVisible(false);
+        sceneBus.onBrushChanged(null);
+      }
     });
 
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -369,24 +441,26 @@ export class DefenseScene extends Phaser.Scene {
         return;
       }
       this.pinchDist = 0;
-      if (p.isDown) {
+      if (p.isDown && !p.rightButtonDown()) {
         const dx = p.x - p.prevPosition.x;
         const dy = p.y - p.prevPosition.y;
-        if (Math.abs(p.x - p.downX) + Math.abs(p.y - p.downY) > 6) this.dragMoved = true;
+        if (Math.abs(p.x - p.downX) + Math.abs(p.y - p.downY) > 7) this.dragMoved = true;
         if (this.dragMoved) {
           cam.scrollX -= dx / cam.zoom;
           cam.scrollY -= dy / cam.zoom;
         }
       }
       const w = cam.getWorldPoint(p.x, p.y);
-      this.drawHover(pickTile(w.x, w.y + TILE_H / 2 - 6, size));
+      this.hoveredTile = pickTile(w.x, w.y, size);
+      this.drawHover(this.hoveredTile);
     });
 
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       this.pinchDist = 0;
+      if (p.rightButtonReleased()) return;
       if (this.dragMoved) return;
       const now = this.time.now;
-      if (now - this.lastTap < 300) {
+      if (now - this.lastTap < 280 && !this.brushAntId) {
         const q = toScreen(this.sim.cfg.queen.x, this.sim.cfg.queen.y);
         cam.pan(q.x, q.y, 300, 'Sine.easeInOut');
       }
@@ -395,7 +469,7 @@ export class DefenseScene extends Phaser.Scene {
       this.spawnTapRipple(w.x, w.y);
 
       // checa clique em migalha antes de abrir tile
-      const g = toGrid(w.x, w.y + TILE_H / 2 - 6);
+      const g = toGrid(w.x, w.y);
       for (const c of this.sim.state.crumbs) {
         if (Math.hypot(c.x - g.x, c.y - g.y) <= 0.85) {
           this.sim.collectCrumb(c.id);
@@ -403,22 +477,74 @@ export class DefenseScene extends Phaser.Scene {
           return;
         }
       }
-      const t = pickTile(w.x, w.y + TILE_H / 2 - 6, size);
-      if (t) {
-        // TTFF Onboarding Diegetico: 1o toque em tile construivel com 0 formigas posiciona Soldada em 1 clique!
-        const key = `${t.x},${t.y}`;
-        if (
-          this.sim.state.ants.length === 0 &&
-          !this.sim.state.tutorialActive &&
-          this.sim.cfg.buildable.includes(key) &&
-          this.sim.canPlaceAt(t.x, t.y, 'soldier')
-        ) {
-          this.sim.placeAnt(t.x, t.y, 'soldier');
+
+      const t = pickTile(w.x, w.y, size);
+      if (!t) return;
+      const key = `${t.x},${t.y}`;
+
+      // Modo Pincel: se o jogador escolheu uma formiga no painel, 1 clique no tile valido posiciona!
+      if (this.brushAntId) {
+        if (this.sim.canPlaceAt(t.x, t.y, this.brushAntId)) {
+          this.sim.placeAnt(t.x, t.y, this.brushAntId);
           this.sim.state.waveGap = Math.min(this.sim.state.waveGap, 0.35);
+          // Se nao puder comprar outra igual, desarma o pincel automaticamente
+          const def = this.sim.cfg.antDefs[this.brushAntId];
+          if (!def || this.sim.state.food.lt(def.cost) || this.sim.larvaeAvailable() < def.larvae) {
+            this.brushAntId = null;
+            this.brushGhost.setVisible(false);
+            sceneBus.onBrushChanged(null);
+          }
           sceneBus.onTick();
+          return;
+        } else {
+          // Se clicou numa formiga existente, seleciona ela e sai do pincel
+          const existing = this.sim.state.ants.find((a) => a.x === t.x && a.y === t.y);
+          if (existing) {
+            this.brushAntId = null;
+            this.brushGhost.setVisible(false);
+            sceneBus.onBrushChanged(null);
+            this.events.emit('tileTapped', t);
+            return;
+          }
+          playSfx('click');
+          this.spawnWorldHint(w.x, w.y - 16, 'Posicione nos espacos destacados!');
+          return;
         }
-        this.events.emit('tileTapped', t);
       }
+
+      // TTFF Onboarding Diegetico: 1o toque em tile construivel com 0 formigas posiciona Soldada em 1 clique!
+      if (
+        this.sim.state.ants.length === 0 &&
+        !this.sim.state.tutorialActive &&
+        this.sim.cfg.buildable.includes(key) &&
+        this.sim.canPlaceAt(t.x, t.y, 'soldier')
+      ) {
+        this.sim.placeAnt(t.x, t.y, 'soldier');
+        this.sim.state.waveGap = Math.min(this.sim.state.waveGap, 0.35);
+        sceneBus.onTick();
+      }
+      this.events.emit('tileTapped', t);
+    });
+  }
+
+  private spawnWorldHint(wx: number, wy: number, msg: string): void {
+    const txt = this.add
+      .text(wx, wy, msg, {
+        fontFamily: 'Nunito, sans-serif',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fff6b3',
+        backgroundColor: '#1e130c',
+        padding: { x: 7, y: 3 },
+      })
+      .setOrigin(0.5)
+      .setDepth(1e7 + 25);
+    this.tweens.add({
+      targets: txt,
+      y: wy - 24,
+      alpha: 0,
+      duration: 950,
+      onComplete: () => txt.destroy(),
     });
   }
 
@@ -436,11 +562,29 @@ export class DefenseScene extends Phaser.Scene {
 
   private drawHover(t: { x: number; y: number } | null): void {
     this.hover.clear();
-    if (!t) return;
+    if (!t) {
+      this.brushGhost.setVisible(false);
+      return;
+    }
     const p = toScreen(t.x, t.y);
     const k = `${t.x},${t.y}`;
-    const ok = this.sim.cfg.buildable.includes(k) || this.sim.cfg.pathTiles.includes(k);
-    this.hover.lineStyle(2.5, ok ? 0xffe066 : 0xff6a6a, 0.92);
+    const ok = this.brushAntId
+      ? this.sim.canPlaceAt(t.x, t.y, this.brushAntId)
+      : this.sim.cfg.buildable.includes(k) || this.sim.cfg.pathTiles.includes(k);
+
+    this.hover.lineStyle(2.8, ok ? 0xffe066 : 0xff6a6a, 0.95);
+    if (ok) {
+      this.hover.fillStyle(this.brushAntId ? 0x7df56c : 0xffe066, 0.22);
+      this.hover.fillPoints(
+        [
+          new Phaser.Math.Vector2(p.x, p.y - 16),
+          new Phaser.Math.Vector2(p.x + 32, p.y),
+          new Phaser.Math.Vector2(p.x, p.y + 16),
+          new Phaser.Math.Vector2(p.x - 32, p.y),
+        ],
+        true,
+      );
+    }
     this.hover.strokePoints(
       [
         new Phaser.Math.Vector2(p.x, p.y - 16),
@@ -450,17 +594,66 @@ export class DefenseScene extends Phaser.Scene {
       ],
       true,
     );
+
+    if (this.brushAntId) {
+      const def = this.sim.cfg.antDefs[this.brushAntId];
+      if (def) {
+        const rPx = def.range * 32;
+        this.hover.lineStyle(2, ok ? 0x7df56c : 0xff6a6a, 0.55);
+        this.hover.strokeEllipse(p.x, p.y, rPx * 2, rPx);
+      }
+      this.brushGhost.setVisible(true).setPosition(p.x, p.y - 12).setAlpha(ok ? 0.85 : 0.35);
+      if (ok) this.brushGhost.clearTint();
+      else this.brushGhost.setTint(0xff6666);
+    } else {
+      this.brushGhost.setVisible(false);
+    }
+  }
+
+  /** Destaca suavemente os espacos disponiveis para construir quando o modo pincel esta ativo. */
+  private updateBuildPads(time: number): void {
+    this.padsGfx.clear();
+    const pulse = 0.5 + 0.5 * Math.sin(time / 220);
+    if (this.brushAntId) {
+      const def = this.sim.cfg.antDefs[this.brushAntId];
+      const list = def?.blocker ? this.sim.cfg.pathTiles : this.sim.cfg.buildable;
+      const occupied = new Set(this.sim.state.ants.map((a) => `${a.x},${a.y}`));
+      this.padsGfx.lineStyle(2, 0x7df56c, 0.5 + pulse * 0.4);
+      this.padsGfx.fillStyle(0x7df56c, 0.14 + pulse * 0.12);
+      for (const k of list) {
+        if (occupied.has(k)) continue;
+        const [x, y] = k.split(',').map(Number) as [number, number];
+        const p = toScreen(x, y);
+        const pts = [
+          new Phaser.Math.Vector2(p.x, p.y - 13),
+          new Phaser.Math.Vector2(p.x + 26, p.y),
+          new Phaser.Math.Vector2(p.x, p.y + 13),
+          new Phaser.Math.Vector2(p.x - 26, p.y),
+        ];
+        this.padsGfx.fillPoints(pts, true);
+        this.padsGfx.strokePoints(pts, true);
+      }
+    } else {
+      // Marcacao sutil nos espacos livres de construcao para clareza tatica imediata
+      const occupied = new Set(this.sim.state.ants.map((a) => `${a.x},${a.y}`));
+      this.padsGfx.lineStyle(1.4, 0xfff3b0, 0.28);
+      for (const k of this.sim.cfg.buildable) {
+        if (occupied.has(k)) continue;
+        const [x, y] = k.split(',').map(Number) as [number, number];
+        const p = toScreen(x, y);
+        this.padsGfx.strokeEllipse(p.x, p.y, 28, 14);
+      }
+    }
   }
 
   /** Onboarding diegetico visual nos primeiros 3s: destaca o melhor tile tatico com anel pulsante + fantasma da Soldada. */
   private updateDiegeticGuide(time: number): void {
     this.guideGfx.clear();
-    const showFirstDeploy = this.sim.state.ants.length === 0 && !this.sim.state.tutorialActive && !this.stress;
+    const showFirstDeploy = this.sim.state.ants.length === 0 && !this.sim.state.tutorialActive && !this.stress && !this.brushAntId;
     if (!showFirstDeploy) {
       this.guideGhost.setVisible(false);
       return;
     }
-    // escolhe o primeiro tile construivel proximo a trilha 0 (ex: 4,4)
     const targetKey = this.sim.cfg.buildable.includes('4,4') ? '4,4' : this.sim.cfg.buildable[0];
     if (!targetKey) {
       this.guideGhost.setVisible(false);
@@ -471,21 +664,18 @@ export class DefenseScene extends Phaser.Scene {
     const pulse = 0.5 + 0.5 * Math.sin(time / 180);
     const bob = Math.sin(time / 160) * 6;
 
-    // anel alvo pulsante dourado no tile
     this.guideGfx.lineStyle(3, 0xffd23f, 0.55 + pulse * 0.45);
     this.guideGfx.strokeEllipse(p.x, p.y, 58 + pulse * 14, 30 + pulse * 7);
     this.guideGfx.fillStyle(0xffd23f, 0.16 + pulse * 0.12);
     this.guideGfx.fillEllipse(p.x, p.y, 48, 24);
 
-    // seta diegetica flutuante apontando para o tile (sem texto!)
-    const ay = p.y - 34 + bob;
+    const ay = p.y - 38 + bob;
     this.guideGfx.fillStyle(0x1e130c, 0.95);
     this.guideGfx.fillTriangle(p.x - 10, ay - 12, p.x + 10, ay - 12, p.x, ay + 2);
     this.guideGfx.fillStyle(0xffd23f, 1);
     this.guideGfx.fillTriangle(p.x - 7, ay - 10, p.x + 7, ay - 10, p.x, ay - 1);
 
-    // fantasma da Soldada pronto para 1-clique
-    this.guideGhost.setVisible(true).setPosition(p.x, p.y - 8).setAlpha(0.45 + pulse * 0.35);
+    this.guideGhost.setVisible(true).setPosition(p.x, p.y - 12).setAlpha(0.5 + pulse * 0.35);
   }
 
   private topUpStress(): void {
@@ -539,6 +729,7 @@ export class DefenseScene extends Phaser.Scene {
       saveToStorage(this.sim.state, Date.now());
     }
     this.backdrop.update(time, delta, this.sim.state.settings.reduceMotion, this.sim.state.settings.quality ?? 'high');
+    this.updateBuildPads(time);
     this.updateDiegeticGuide(time);
     this.view.update(time, delta);
     const fps = this.game.loop.actualFps;

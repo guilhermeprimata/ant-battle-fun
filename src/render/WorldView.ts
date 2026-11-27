@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 import type { Simulation } from '../core/sim/simulation';
 import { EVENT_MAP } from '../data/events';
 import { QUEEN_MAP } from '../data/queens';
+import { SKIN_MAP } from '../data/skins';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
+import { ENEMY_SPRITE_MAP } from './AssetManifest';
 import { FRAMES, TextureFactory } from './TextureFactory';
 import { toScreen } from './iso';
 
@@ -17,9 +19,10 @@ interface Ent {
   seen: number;
   flashT: number;
   lastHpRatio: number;
+  baseScale: number;
 }
 
-/** Sincroniza o estado do core com sprites (com pool, interpolacao e FX de combate). */
+/** Sincroniza o estado do core com sprites ilustrados WebP (com fallback procedural, pool e FX de combate). */
 export class WorldView {
   private enemies = new Map<number, Ent>();
   private ants = new Map<number, Ent>();
@@ -34,6 +37,7 @@ export class WorldView {
   private txtPool: Phaser.GameObjects.Text[] = [];
   private activeTexts = 0;
   private gooGfx: Phaser.GameObjects.Graphics;
+  private auraGfx: Phaser.GameObjects.Graphics;
   private stompGfx: Phaser.GameObjects.Graphics;
   private crumbs = new Map<number, { sprite: Phaser.GameObjects.Image; seen: number }>();
   private crumbPool: Phaser.GameObjects.Image[] = [];
@@ -45,9 +49,18 @@ export class WorldView {
     private sim: Simulation,
   ) {
     const q = toScreen(sim.cfg.queen.x, sim.cfg.queen.y);
-    this.mound = scene.add.image(q.x, q.y + 6, `${sim.state.biomeId}:mound`).setDepth(q.y + 1);
-    this.queen = scene.add.image(q.x, q.y - 8, 'queen:0').setDepth(q.y + 3);
+    const hasRealMound = scene.textures.exists('img:mound');
+    const hasRealQueen = scene.textures.exists('img:queen');
+    this.mound = scene.add
+      .image(q.x, q.y - (hasRealMound ? 8 : -6), hasRealMound ? 'img:mound' : `${sim.state.biomeId}:mound`)
+      .setScale(hasRealMound ? 0.82 : 1)
+      .setDepth(q.y + 1);
+    this.queen = scene.add
+      .image(q.x, q.y - (hasRealQueen ? 30 : 8), hasRealQueen ? 'img:queen' : 'queen:0')
+      .setScale(hasRealQueen ? 0.62 : 1)
+      .setDepth(q.y + 3);
     this.gooGfx = scene.add.graphics().setDepth(-1e5);
+    this.auraGfx = scene.add.graphics().setDepth(-9e4);
     this.stompGfx = scene.add.graphics().setDepth(1e6 + 20);
 
     sim.on((e) => {
@@ -58,7 +71,13 @@ export class WorldView {
         if (!rm && qual !== 'low') {
           const antEnt = this.ants.get(e.ant);
           if (antEnt) {
-            this.scene.tweens.add({ targets: antEnt.sprite, scaleX: 1.15, scaleY: 0.88, duration: 70, yoyo: true });
+            this.scene.tweens.add({
+              targets: antEnt.sprite,
+              scaleX: antEnt.baseScale * 1.18,
+              scaleY: antEnt.baseScale * 0.86,
+              duration: 75,
+              yoyo: true,
+            });
           }
         }
         if (e.aoe) this.ringFx(e.toX, e.toY, e.aoe * 32, 0xff7722);
@@ -102,23 +121,26 @@ export class WorldView {
         this.ringFx(e.x, e.y, e.radius * 32, 0xff3b30);
       } else if (e.t === 'biomeChanged') {
         const nq = toScreen(this.sim.cfg.queen.x, this.sim.cfg.queen.y);
-        if (this.scene.textures.exists(`${e.biomeId}:mound`)) this.mound.setTexture(`${e.biomeId}:mound`);
-        this.mound.setPosition(nq.x, nq.y + 6).setDepth(nq.y + 1);
-        this.queen.setPosition(nq.x, nq.y - 8).setDepth(nq.y + 3);
+        if (!this.scene.textures.exists('img:mound') && this.scene.textures.exists(`${e.biomeId}:mound`)) {
+          this.mound.setTexture(`${e.biomeId}:mound`);
+        }
+        this.mound.setPosition(nq.x, nq.y - (this.scene.textures.exists('img:mound') ? 8 : -6)).setDepth(nq.y + 1);
+        this.queen.setPosition(nq.x, nq.y - (this.scene.textures.exists('img:queen') ? 30 : 8)).setDepth(nq.y + 3);
       }
     });
   }
 
-  private acquire(tex: string): Ent {
+  private acquire(tex: string, scale = 1): Ent {
     let ent = this.pool.pop();
     if (!ent) {
       const shadow = this.scene.add.image(0, 0, 'shadow');
       const sprite = this.scene.add.image(0, 0, tex);
       const hpBar = this.scene.add.graphics();
-      ent = { sprite, shadow, hpBar, tx: 0, ty: 0, lastSx: 0, seen: 0, flashT: 0, lastHpRatio: -1 };
+      ent = { sprite, shadow, hpBar, tx: 0, ty: 0, lastSx: 0, seen: 0, flashT: 0, lastHpRatio: -1, baseScale: scale };
     }
-    ent.sprite.setVisible(true).setTexture(tex).clearTint();
-    ent.shadow.setVisible(true);
+    ent.baseScale = scale;
+    ent.sprite.setVisible(true).setTexture(tex).setScale(scale).setRotation(0).setFlipX(false).clearTint();
+    ent.shadow.setVisible(true).setScale(1);
     ent.hpBar.setVisible(false).clear();
     ent.flashT = 0;
     ent.lastHpRatio = -1;
@@ -126,7 +148,7 @@ export class WorldView {
   }
 
   private release(ent: Ent): void {
-    ent.sprite.setVisible(false).clearTint();
+    ent.sprite.setVisible(false).clearTint().setRotation(0);
     ent.shadow.setVisible(false);
     ent.hpBar.setVisible(false);
     this.pool.push(ent);
@@ -145,11 +167,11 @@ export class WorldView {
       color = [0xffd23f, 0xff6b8b, 0x4cc9f0][this.sim.state.tick % 3]!;
     }
     const p = this.projPool.pop() ?? this.scene.add.image(0, 0, 'proj');
-    p.setVisible(true).setTint(color).setPosition(a.x, a.y - 14).setDepth(1e7).setAlpha(1);
+    p.setVisible(true).setTint(color).setPosition(a.x, a.y - 16).setDepth(1e7).setAlpha(1);
     this.scene.tweens.add({
       targets: p,
       x: b.x,
-      y: b.y - 10,
+      y: b.y - 12,
       duration: 110,
       onComplete: () => {
         p.setVisible(false);
@@ -172,10 +194,10 @@ export class WorldView {
         strokeThickness: 3,
       });
     this.activeTexts++;
-    txt.setText(label).setVisible(true).setAlpha(1).setPosition(p.x - 10, p.y - 24).setDepth(1e7 + 5).setOrigin(0.5);
+    txt.setText(label).setVisible(true).setAlpha(1).setPosition(p.x - 10, p.y - 26).setDepth(1e7 + 5).setOrigin(0.5);
     this.scene.tweens.add({
       targets: txt,
-      y: p.y - 46,
+      y: p.y - 48,
       alpha: 0,
       duration: 450,
       onComplete: () => {
@@ -256,11 +278,21 @@ export class WorldView {
 
   update(time: number, dtMs: number): void {
     const s = this.sim.state;
+    const rm = s.settings.reduceMotion;
     this.stamp++;
     this.frame = Math.floor(time / 110) % FRAMES;
     const k = Math.min(1, dtMs / 55);
-    const qf = Math.floor(time / 260) % FRAMES;
-    this.queen.setTexture(`queen:${qf}`);
+
+    // Rainha animada com respiracao heroica
+    const hasRealQueen = this.scene.textures.exists('img:queen');
+    if (hasRealQueen) {
+      const q = toScreen(this.sim.cfg.queen.x, this.sim.cfg.queen.y);
+      const qBob = rm ? 0 : Math.sin(time / 320) * 2.2;
+      this.queen.setTexture('img:queen').setPosition(q.x, q.y - 30 + qBob);
+    } else {
+      const qf = Math.floor(time / 260) % FRAMES;
+      this.queen.setTexture(`queen:${qf}`);
+    }
     const qData = QUEEN_MAP[s.equippedQueen];
     if (qData && qData.id !== 'formosa') this.queen.setTint(qData.color);
     else this.queen.clearTint();
@@ -274,6 +306,7 @@ export class WorldView {
       }
     }
 
+    this.auraGfx.clear();
     this.stompGfx.clear();
     if (s.stompWarn) {
       const sp = toScreen(s.stompWarn.x, s.stompWarn.y);
@@ -282,37 +315,65 @@ export class WorldView {
       this.stompGfx.strokeEllipse(sp.x, sp.y, 140, 70);
     }
 
+    // Formigas-torre com sprites ilustrados WebP + animacao organica de prontidao e auras de evolucao
     for (const a of s.ants) {
       let ent = this.ants.get(a.id);
       const evoTier = a.branch2 ? 2 : a.branch1 ? 1 : 0;
       const skinId = s.equippedSkins[a.def];
-      const desiredKey = skinId
-        ? TextureFactory.ensureAntSkin(this.scene, a.def, skinId, evoTier)
-        : `ant:${a.def}${evoTier > 0 ? `:e${evoTier}` : ''}`;
-      const fIdx = Math.floor(time / 300 + a.id) % FRAMES;
-      const tex = this.scene.textures.exists(`${desiredKey}:${fIdx}`) ? `${desiredKey}:${fIdx}` : `ant:${a.def}:${fIdx}`;
+      const realKey = `img:ant:${a.def}`;
+      const hasReal = this.scene.textures.exists(realKey);
+      const scale = hasReal ? (evoTier === 2 ? 0.66 : evoTier === 1 ? 0.61 : 0.56) : 1;
+      let tex = realKey;
+      if (!hasReal) {
+        const desiredKey = skinId
+          ? TextureFactory.ensureAntSkin(this.scene, a.def, skinId, evoTier)
+          : `ant:${a.def}${evoTier > 0 ? `:e${evoTier}` : ''}`;
+        const fIdx = Math.floor(time / 300 + a.id) % FRAMES;
+        tex = this.scene.textures.exists(`${desiredKey}:${fIdx}`) ? `${desiredKey}:${fIdx}` : `ant:${a.def}:${fIdx}`;
+      }
+
       const p = toScreen(a.x, a.y);
+      const idleBob = rm ? 0 : Math.sin(time / 240 + a.id * 1.7) * 1.4;
+      const idleTilt = rm ? 0 : Math.sin(time / 360 + a.id * 2.1) * 0.035;
+      const yOff = hasReal ? 12 : 6;
+
       if (!ent) {
-        ent = this.acquire(tex);
-        ent.sprite.setPosition(p.x, p.y - 6);
-        ent.shadow.setPosition(p.x, p.y + 3);
+        ent = this.acquire(tex, scale);
+        ent.sprite.setPosition(p.x, p.y - yOff);
+        ent.shadow.setPosition(p.x, p.y + 4).setScale(1.1);
         ent.sprite.setDepth(p.y + 2);
         ent.shadow.setDepth(p.y + 1);
         this.ants.set(a.id, ent);
       } else {
-        ent.sprite.setTexture(tex).setPosition(p.x, p.y - 6).setDepth(p.y + 2);
-        ent.shadow.setPosition(p.x, p.y + 3).setDepth(p.y + 1);
+        ent.baseScale = scale;
+        ent.sprite.setTexture(tex).setPosition(p.x, p.y - yOff + idleBob).setDepth(p.y + 2);
+        if (!this.scene.tweens.isTweening(ent.sprite)) {
+          ent.sprite.setScale(scale);
+        }
+        ent.sprite.setRotation(idleTilt);
+        ent.shadow.setPosition(p.x, p.y + 4).setDepth(p.y + 1);
       }
+
+      // Aura de evolucao sob a formiga
+      if (evoTier >= 1) {
+        this.auraGfx.lineStyle(2, evoTier === 2 ? 0xffd23f : 0x74c0fc, 0.72);
+        this.auraGfx.fillStyle(evoTier === 2 ? 0xffd23f : 0x74c0fc, 0.16);
+        this.auraGfx.fillEllipse(p.x, p.y + 3, 38, 19);
+        this.auraGfx.strokeEllipse(p.x, p.y + 3, 38, 19);
+      }
+
       ent.sprite.setAlpha((a.swallowedT ?? 0) > 0 ? 0.3 : 1);
       if ((a.stunT ?? 0) > 0) ent.sprite.setTint(0x99ccff);
       else if ((a.poisonT ?? 0) > 0) ent.sprite.setTint(0xb565ff);
+      else if (hasReal && skinId && SKIN_MAP[skinId]) ent.sprite.setTint(SKIN_MAP[skinId]!.color);
       else ent.sprite.clearTint();
+
       const maxHp = this.sim.maxAntHp(a);
       const ratio = a.hp / maxHp;
       if (ratio < 0.999) {
-        ent.hpBar.setVisible(true).setPosition(p.x, p.y - 26).setDepth(p.y + 5);
+        ent.hpBar.setVisible(true).setPosition(p.x, p.y - 32).setDepth(p.y + 5);
         if (Math.abs(ratio - ent.lastHpRatio) > 0.02) {
-          this.drawHpBar(ent.hpBar, ratio, 24, 0x55dd66);
+          this.drawHpBar(ent.hpBar, ratio, 26, 0x55dd66);
           ent.lastHpRatio = ratio;
         }
       } else {
@@ -327,7 +388,7 @@ export class WorldView {
 
     // balao de fala ocasional de formiga ociosa
     this.quoteTimer += dtMs;
-    if (this.quoteTimer >= 12_000 && s.ants.length > 0 && !s.settings.reduceMotion) {
+    if (this.quoteTimer >= 12_000 && s.ants.length > 0 && !rm) {
       this.quoteTimer = 0;
       const pick = s.ants[s.tick % s.ants.length]!;
       const qp = toScreen(pick.x, pick.y);
@@ -342,17 +403,22 @@ export class WorldView {
           padding: { x: 6, y: 3 },
         });
       }
-      this.quoteText.setText(msg).setPosition(qp.x, qp.y - 42).setOrigin(0.5).setDepth(1e7 + 20).setVisible(true).setAlpha(1);
+      this.quoteText.setText(msg).setPosition(qp.x, qp.y - 46).setOrigin(0.5).setDepth(1e7 + 20).setVisible(true).setAlpha(1);
       this.scene.tweens.add({ targets: this.quoteText, alpha: 0, delay: 2000, duration: 600 });
     }
 
+    // Inimigos e Chefes com sprites ilustrados WebP + caminhada / voo animados
     for (const e of s.enemies) {
       const def = e.def;
       let ent = this.enemies.get(e.id);
       const p = toScreen(e.x, e.y);
-      const tex = `enemy:${def}:${this.frame}`;
+      const spec = ENEMY_SPRITE_MAP[def];
+      const hasReal = !!(spec && this.scene.textures.exists(spec.key));
+      const tex = hasReal ? spec!.key : `enemy:${def}:${this.frame}`;
+      const scale = hasReal ? (e.boss ? 0.72 : 0.52) * (spec?.scale ?? 1) : 1;
+
       if (!ent) {
-        ent = this.acquire(tex);
+        ent = this.acquire(tex, scale);
         ent.sprite.setPosition(p.x, p.y);
         ent.lastSx = p.x;
         this.enemies.set(e.id, ent);
@@ -366,15 +432,25 @@ export class WorldView {
         continue;
       }
       const fly = this.sim.cfg.enemyDefs[def]?.flying ?? false;
-      const lift = fly ? 18 + Math.sin(time / 120 + e.id) * 3 : 0;
+      const walkBob = rm ? 0 : fly ? 18 + Math.sin(time / 110 + e.id) * 3.5 : Math.abs(Math.sin(time / 100 + e.id)) * 2.5;
+      const walkTilt = rm ? 0 : Math.sin(time / 110 + e.id) * (fly ? 0.05 : 0.065);
       ent.tx = p.x;
-      ent.ty = p.y - lift - 6;
+      ent.ty = p.y - walkBob - (hasReal ? 11 : 6);
       const nx = ent.sprite.x + (ent.tx - ent.sprite.x) * k;
       const ny = ent.sprite.y + (ent.ty - ent.sprite.y) * k;
-      if (Math.abs(ent.tx - ent.lastSx) > 0.3) ent.sprite.setFlipX(ent.tx < ent.lastSx);
+      // Sprites reais de inimigos estao desenhados olhando para a esquerda-baixo; invertemos ao andar para a direita
+      if (Math.abs(ent.tx - ent.lastSx) > 0.3) {
+        ent.sprite.setFlipX(hasReal ? ent.tx > ent.lastSx : ent.tx < ent.lastSx);
+      }
       ent.lastSx = ent.tx;
-      ent.sprite.setTexture(tex).setPosition(nx, ny).setDepth(p.y + 2).setAlpha((e.burrowT ?? 0) > 0 ? 0.28 : 1);
-      ent.shadow.setPosition(nx, p.y + 3).setDepth(p.y + 1).setScale(fly ? 0.7 : e.boss ? 1.6 : 1);
+      ent.sprite
+        .setTexture(tex)
+        .setScale(scale)
+        .setRotation(walkTilt)
+        .setPosition(nx, ny)
+        .setDepth(p.y + 2)
+        .setAlpha((e.burrowT ?? 0) > 0 ? 0.28 : 1);
+      ent.shadow.setPosition(nx, p.y + 4).setDepth(p.y + 1).setScale(fly ? 0.72 : e.boss ? 1.75 : 1.05);
 
       if (ent.flashT > 0) {
         ent.flashT -= dtMs;
@@ -387,6 +463,8 @@ export class WorldView {
           ent.sprite.setTint(cb ? 0x56b4e9 : 0x70d6ff);
         } else if (s.activeEventId && EVENT_MAP[s.activeEventId]) {
           ent.sprite.setTint(EVENT_MAP[s.activeEventId]!.tintHex);
+        } else if (hasReal && spec?.tint) {
+          ent.sprite.setTint(spec.tint);
         } else {
           ent.sprite.clearTint();
         }
@@ -394,8 +472,8 @@ export class WorldView {
 
       const ratio = e.hp.div(e.maxHp).toNumber();
       if (e.boss || ratio < 0.999) {
-        const w = e.boss ? 44 : 26;
-        ent.hpBar.setVisible(true).setPosition(nx, ny - (e.boss ? 28 : 18)).setDepth(p.y + 6);
+        const w = e.boss ? 48 : 28;
+        ent.hpBar.setVisible(true).setPosition(nx, ny - (e.boss ? 34 : 22)).setDepth(p.y + 6);
         if (Math.abs(ratio - ent.lastHpRatio) > 0.02 || ent.lastHpRatio < 0) {
           const barCol = cb ? (e.boss ? 0xd55e00 : 0xe69f00) : e.boss ? 0xff4444 : 0xff7744;
           this.drawHpBar(ent.hpBar, ratio, w, barCol);
@@ -407,17 +485,21 @@ export class WorldView {
       ent.seen = this.stamp;
     }
 
+    // Minions
+    const hasRealMinion = this.scene.textures.exists('img:minion');
     for (const m of s.minions) {
       let ent = this.minions.get(m.id);
       const mp = toScreen(m.x, m.y);
-      const tex = `minion:${this.frame}`;
+      const tex = hasRealMinion ? 'img:minion' : `minion:${this.frame}`;
+      const sc = hasRealMinion ? 0.45 : 1;
       if (!ent) {
-        ent = this.acquire(tex);
-        ent.sprite.setPosition(mp.x, mp.y - 4);
+        ent = this.acquire(tex, sc);
+        ent.sprite.setPosition(mp.x, mp.y - 6);
         this.minions.set(m.id, ent);
       }
-      ent.sprite.setTexture(tex).setPosition(mp.x, mp.y - 4).setDepth(mp.y + 2);
-      ent.shadow.setPosition(mp.x, mp.y + 2).setDepth(mp.y + 1).setScale(0.65);
+      const bob = rm ? 0 : Math.abs(Math.sin(time / 95 + m.id)) * 2;
+      ent.sprite.setTexture(tex).setScale(sc).setPosition(mp.x, mp.y - 6 - bob).setDepth(mp.y + 2);
+      ent.shadow.setPosition(mp.x, mp.y + 3).setDepth(mp.y + 1).setScale(0.7);
       ent.seen = this.stamp;
     }
 
@@ -426,18 +508,19 @@ export class WorldView {
     this.sweep(this.minions);
 
     // migalhas clicaveis
+    const hasRealCrumb = this.scene.textures.exists('img:crumb');
     for (const c of s.crumbs) {
       let ce = this.crumbs.get(c.id);
       if (!ce) {
-        const sp = this.crumbPool.pop() ?? this.scene.add.image(0, 0, 'crumb');
-        sp.setVisible(true);
+        const sp = this.crumbPool.pop() ?? this.scene.add.image(0, 0, hasRealCrumb ? 'img:crumb' : 'crumb');
+        sp.setTexture(hasRealCrumb ? 'img:crumb' : 'crumb').setScale(hasRealCrumb ? 0.68 : 1).setVisible(true);
         ce = { sprite: sp, seen: this.stamp };
         this.crumbs.set(c.id, ce);
       }
       const cp = toScreen(c.x, c.y);
-      const bob = Math.sin(time / 140 + c.id) * 3;
+      const bob = Math.sin(time / 140 + c.id) * 3.5;
       const blink = c.ttl < 2 ? (Math.floor(time / 120) % 2 ? 0.5 : 1) : 1;
-      ce.sprite.setPosition(cp.x, cp.y - 6 + bob).setDepth(cp.y + 8).setAlpha(blink);
+      ce.sprite.setPosition(cp.x, cp.y - 8 + bob).setDepth(cp.y + 8).setAlpha(blink);
       ce.seen = this.stamp;
     }
     for (const [id, ce] of this.crumbs) {
