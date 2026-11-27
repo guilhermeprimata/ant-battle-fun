@@ -1,9 +1,24 @@
 import { BALANCE } from '../../data/balance';
+import { CHAMBERS } from '../../data/chambers';
+import { computeModifiers, idleFoodPerSec, larvaeCap, type Modifiers } from '../economy/modifiers';
 import { D, Decimal } from '../math/decimal';
-import { antDamage, antHp, enemiesInWave, enemyHp, enemyReward, levelCost, levelCostBulk, mitigation } from '../math/formulas';
+import {
+  antDamage,
+  antHp,
+  enemiesInWave,
+  enemyHp,
+  enemyReward,
+  geomCost,
+  geomCostBulk,
+  levelCost,
+  levelCostBulk,
+  maxAffordableGeom,
+  maxAffordableLevels,
+  mitigation,
+} from '../math/formulas';
 import { Rng } from '../math/rng';
 import { createInitialState } from '../state/state';
-import type { AntInst, DmgType, Enemy, GameState, Pt, Priority, SimEvent, WorldConfig } from '../types';
+import type { AntInst, ChamberId, DmgType, Enemy, GameState, Pt, Priority, SimEvent, WorldConfig } from '../types';
 import { generateWave } from './waves';
 
 type Listener = (e: SimEvent) => void;
@@ -40,6 +55,14 @@ export class Simulation {
     return e;
   }
 
+  modifiers(): Modifiers {
+    return computeModifiers(this.state);
+  }
+
+  idleRate(): Decimal {
+    return idleFoodPerSec(this.state, this.modifiers());
+  }
+
   pathLength(lane: number): number {
     const c = this.cum[lane];
     return c ? c[c.length - 1]! : 0;
@@ -74,13 +97,17 @@ export class Simulation {
     return this.state.ants.reduce((a, x) => a + (this.cfg.antDefs[x.def]?.larvae ?? 0), 0);
   }
 
+  larvaeAvailable(): number {
+    return Math.max(0, Math.min(Math.floor(this.state.larvae), this.state.larvaeMax) - this.larvaeUsed());
+  }
+
   canPlaceAt(x: number, y: number, defId: string): boolean {
     const def = this.cfg.antDefs[defId];
     if (!def) return false;
     const key = `${x},${y}`;
     if (def.blocker ? !this.cfg.pathTiles.includes(key) : !this.cfg.buildable.includes(key)) return false;
     if (this.state.ants.some((a) => a.x === x && a.y === y)) return false;
-    if (this.larvaeUsed() + def.larvae > this.state.larvaeMax) return false;
+    if (this.larvaeAvailable() < def.larvae) return false;
     return this.state.food.gte(def.cost);
   }
 
@@ -101,11 +128,12 @@ export class Simulation {
     const ant = s.ants.find((a) => a.id === id);
     if (!ant) return 0;
     const def = this.cfg.antDefs[ant.def]!;
+    const costMult = this.modifiers().antCost;
     const room = BALANCE.levelCapBase - ant.level;
     let n = Math.min(count, room);
-    while (n > 0 && levelCostBulk(def.cost, ant.level, n).gt(s.food)) n--;
+    while (n > 0 && levelCostBulk(def.cost, ant.level, n).mul(costMult).gt(s.food)) n--;
     if (n <= 0) return 0;
-    const cost = levelCostBulk(def.cost, ant.level, n);
+    const cost = levelCostBulk(def.cost, ant.level, n).mul(costMult);
     s.food = s.food.sub(cost);
     ant.spent = ant.spent.add(cost);
     ant.level += n;
@@ -114,14 +142,24 @@ export class Simulation {
     return n;
   }
 
+  upgradeAntMax(id: number): number {
+    const ant = this.state.ants.find((a) => a.id === id);
+    if (!ant) return 0;
+    const def = this.cfg.antDefs[ant.def]!;
+    const room = BALANCE.levelCapBase - ant.level;
+    const costMult = this.modifiers().antCost;
+    const n = maxAffordableLevels(def.cost * costMult, ant.level, this.state.food, room);
+    return n > 0 ? this.upgradeAnt(id, n) : 0;
+  }
+
   upgradeCost(id: number, count = 1): Decimal | null {
     const ant = this.state.ants.find((a) => a.id === id);
     if (!ant) return null;
-    return levelCostBulk(this.cfg.antDefs[ant.def]!.cost, ant.level, count);
+    return levelCostBulk(this.cfg.antDefs[ant.def]!.cost, ant.level, count).mul(this.modifiers().antCost);
   }
 
   nextLevelCost(ant: AntInst): Decimal {
-    return levelCost(this.cfg.antDefs[ant.def]!.cost, ant.level);
+    return levelCost(this.cfg.antDefs[ant.def]!.cost, ant.level).mul(this.modifiers().antCost);
   }
 
   sellAnt(id: number): boolean {
@@ -134,6 +172,46 @@ export class Simulation {
     s.ants.splice(i, 1);
     this.emit({ t: 'antSold', id });
     return true;
+  }
+
+  chamberCost(id: ChamberId, count = 1): Decimal {
+    const def = CHAMBERS.find((c) => c.id === id)!;
+    const lvl = this.state.chambers[id];
+    return count === 1 ? geomCost(def.baseCost, def.growth, lvl) : geomCostBulk(def.baseCost, def.growth, lvl, count);
+  }
+
+  buyChamber(id: ChamberId, count = 1): number {
+    const def = CHAMBERS.find((c) => c.id === id);
+    if (!def) return 0;
+    const s = this.state;
+    const lvl = s.chambers[id];
+    const cap = def.maxLevel !== undefined ? Math.max(0, def.maxLevel - lvl) : 10000;
+    const n = maxAffordableGeom(def.baseCost, def.growth, lvl, s.food, Math.min(count, cap));
+    if (n <= 0) return 0;
+    const cost = geomCostBulk(def.baseCost, def.growth, lvl, n);
+    s.food = s.food.sub(cost);
+    s.chambers[id] = lvl + n;
+    const mods = this.modifiers();
+    if (id === 'nursery') s.larvaeMax = larvaeCap(s, mods);
+    if (id === 'throne') {
+      const oldMax = s.queenMaxHp;
+      s.queenMaxHp = BALANCE.queenBaseHp * mods.queenHp;
+      s.queenHp += Math.max(0, s.queenMaxHp - oldMax);
+    }
+    this.emit({ t: 'chamberUpgraded', id, level: s.chambers[id] });
+    return n;
+  }
+
+  collectCrumb(id: number): Decimal | null {
+    const s = this.state;
+    const idx = s.crumbs.findIndex((c) => c.id === id);
+    if (idx < 0) return null;
+    const c = s.crumbs[idx]!;
+    s.crumbs.splice(idx, 1);
+    const val = c.value.mul(this.modifiers().foodGlobal);
+    s.food = s.food.add(val);
+    this.emit({ t: 'crumbCollected', id, value: val });
+    return val;
   }
 
   setPriority(id: number, prio: Priority): void {
@@ -166,9 +244,10 @@ export class Simulation {
       x = front ? front.x : this.cfg.queen.x;
       y = front ? front.y : this.cfg.queen.y;
     }
+    const dmgMult = this.modifiers().damageGlobal;
     const attackers = s.ants.filter((a) => this.cfg.antDefs[a.def]!.damage > 0);
     let sum = D(0);
-    for (const a of attackers) sum = sum.add(antDamage(this.cfg.antDefs[a.def]!.damage, a.level));
+    for (const a of attackers) sum = sum.add(antDamage(this.cfg.antDefs[a.def]!.damage, a.level, dmgMult));
     const avg = attackers.length > 0 ? sum.div(attackers.length) : D(10);
     const dmg = avg.mul(BALANCE.acidRainMult);
     for (const e of s.enemies) {
@@ -183,7 +262,7 @@ export class Simulation {
   }
 
   // ---------- loop ----------
-  /** Avança conforme a velocidade do jogo (x1/x2/x3). */
+  /** Avanca conforme a velocidade do jogo (x1/x2/x3). */
   step(): void {
     for (let i = 0; i < this.state.speed; i++) this.tick();
   }
@@ -191,13 +270,27 @@ export class Simulation {
   tick(): void {
     const s = this.state;
     s.tick++;
+    const mods = this.modifiers();
+    const idle = idleFoodPerSec(s, mods);
+    if (idle.gt(0)) s.food = s.food.add(idle.mul(this.dt));
+    if (s.larvae < s.larvaeMax) {
+      s.larvaTimer += this.dt;
+      if (s.larvaTimer >= BALANCE.larvaIntervalSec) {
+        s.larvaTimer -= BALANCE.larvaIntervalSec;
+        s.larvae = Math.min(s.larvaeMax, s.larvae + 1);
+      }
+    } else {
+      s.larvaTimer = 0;
+    }
+
     this.waveSystem();
     this.blockSystem();
     this.moveSystem();
     this.bossAbilitySystem();
-    this.attackSystem();
+    this.attackSystem(mods);
     this.statusSystem();
-    this.cleanupAndWaveEnd();
+    this.cleanupAndWaveEnd(mods);
+
     if (!s.waveActive) {
       if (s.queenHp < s.queenMaxHp) {
         s.queenHp = Math.min(s.queenMaxHp, s.queenHp + s.queenMaxHp * BALANCE.queenRegenPerSec * this.dt);
@@ -283,7 +376,6 @@ export class Simulation {
       if (a.stunT && a.stunT > 0) a.stunT = Math.max(0, a.stunT - this.dt);
       antById.set(a.id, a);
     }
-    // valida bloqueios atuais
     for (const e of s.enemies) {
       if (e.blockedBy === 0) continue;
       const b = antById.get(e.blockedBy);
@@ -293,7 +385,6 @@ export class Simulation {
         counts.set(b.id, (counts.get(b.id) ?? 0) + 1);
       }
     }
-    // aloca novos bloqueios e aplica dano na bloqueadora
     const waveDpsScale = BALANCE.enemyDpsMult * BALANCE.enemyDpsGrowth ** (s.wave - 1);
     for (const e of s.enemies) {
       if (e.hp.lte(0)) continue;
@@ -320,7 +411,6 @@ export class Simulation {
         }
       }
     }
-    // remove formigas bloqueadoras mortas
     const aliveAnts: AntInst[] = [];
     for (const a of s.ants) {
       if (a.hp > 0) {
@@ -409,7 +499,7 @@ export class Simulation {
     this.emit({ t: 'queenDefeated', fellTo: s.wave });
   }
 
-  private attackSystem(): void {
+  private attackSystem(mods: Modifiers): void {
     const s = this.state;
     for (const ant of s.ants) {
       const def = this.cfg.antDefs[ant.def]!;
@@ -425,8 +515,8 @@ export class Simulation {
         ant.cd = 0;
         continue;
       }
-      ant.cd += 1 / def.rate;
-      const dmg = antDamage(def.damage, ant.level);
+      ant.cd += 1 / (def.rate * mods.attackRate);
+      const dmg = antDamage(def.damage, ant.level, mods.damageGlobal);
       this.emit({
         t: 'attack',
         ant: ant.id,
@@ -550,23 +640,37 @@ export class Simulation {
         return g.t > 0;
       });
     }
+    if (s.crumbs.length > 0) {
+      s.crumbs = s.crumbs.filter((c) => {
+        c.ttl -= this.dt;
+        return c.ttl > 0;
+      });
+    }
   }
 
-  private cleanupAndWaveEnd(): void {
+  private cleanupAndWaveEnd(mods: Modifiers): void {
     const s = this.state;
     const alive: Enemy[] = [];
+    const rng = new Rng(s.rng);
     for (const e of s.enemies) {
       if (e.hp.gt(0)) {
         alive.push(e);
         continue;
       }
       if (e.reward.gt(0)) {
-        s.food = s.food.add(e.reward);
+        const reward = e.reward.mul(mods.foodGlobal);
+        s.food = s.food.add(reward);
         s.kills++;
         s.energy = Math.min(BALANCE.abilityEnergyMax, s.energy + (e.boss ? BALANCE.energyPerBoss : BALANCE.energyPerKill));
-        this.emit({ t: 'enemyKilled', id: e.id, def: e.def, boss: e.boss, reward: e.reward, x: e.x, y: e.y });
+        this.emit({ t: 'enemyKilled', id: e.id, def: e.def, boss: e.boss, reward, x: e.x, y: e.y });
+        if (rng.next() < BALANCE.crumbChance && s.crumbs.length < 16) {
+          const c = { id: s.nextId++, x: e.x, y: e.y, value: e.reward.mul(BALANCE.crumbMult), ttl: BALANCE.crumbTtl };
+          s.crumbs.push(c);
+          this.emit({ t: 'crumbDropped', id: c.id, x: c.x, y: c.y, value: c.value });
+        }
       }
     }
+    s.rng = rng.state;
     s.enemies = alive;
     if (s.waveActive && s.spawnQueue.length === 0 && s.enemies.length === 0) {
       this.emit({ t: 'waveCleared', wave: s.wave });

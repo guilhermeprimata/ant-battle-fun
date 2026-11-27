@@ -30,6 +30,8 @@ export class WorldView {
   private txtPool: Phaser.GameObjects.Text[] = [];
   private activeTexts = 0;
   private gooGfx: Phaser.GameObjects.Graphics;
+  private crumbs = new Map<number, { sprite: Phaser.GameObjects.Image; seen: number }>();
+  private crumbPool: Phaser.GameObjects.Image[] = [];
 
   constructor(
     private scene: Phaser.Scene,
@@ -296,6 +298,29 @@ export class WorldView {
 
     this.sweep(this.ants);
     this.sweep(this.enemies);
+
+    // migalhas clicaveis
+    for (const c of s.crumbs) {
+      let ce = this.crumbs.get(c.id);
+      if (!ce) {
+        const sp = this.crumbPool.pop() ?? this.scene.add.image(0, 0, 'crumb');
+        sp.setVisible(true);
+        ce = { sprite: sp, seen: this.stamp };
+        this.crumbs.set(c.id, ce);
+      }
+      const cp = toScreen(c.x, c.y);
+      const bob = Math.sin(time / 140 + c.id) * 3;
+      const blink = c.ttl < 2 ? (Math.floor(time / 120) % 2 ? 0.5 : 1) : 1;
+      ce.sprite.setPosition(cp.x, cp.y - 6 + bob).setDepth(cp.y + 8).setAlpha(blink);
+      ce.seen = this.stamp;
+    }
+    for (const [id, ce] of this.crumbs) {
+      if (ce.seen !== this.stamp) {
+        ce.sprite.setVisible(false);
+        this.crumbPool.push(ce.sprite);
+        this.crumbs.delete(id);
+      }
+    }
   }
 
   private sweep(map: Map<number, Ent>): void {

@@ -49,8 +49,9 @@ test('combate F04: joga 60s em modo acelerado e abre seletor de tile', async ({ 
     const sim = dbg.sim;
     for (let s = 0; s < 60; s++) {
       if (s === 0) {
-        const st = sim.state as unknown as { food: { add: (n: number) => typeof st.food }; larvaeMax: number };
+        const st = sim.state as unknown as { food: { add: (n: number) => typeof st.food }; larvae: number; larvaeMax: number };
         st.food = st.food.add(5000);
+        st.larvae = 20;
         st.larvaeMax = 20;
       }
       dbg.stepTicks(20);
@@ -70,6 +71,15 @@ test('combate F04: joga 60s em modo acelerado e abre seletor de tile', async ({ 
   expect(stats.ants).toBeGreaterThanOrEqual(4);
   expect(stats.kills).toBeGreaterThan(10);
   expect(stats.maxWave).toBeGreaterThanOrEqual(3);
+
+  // troca para a aba Colonia e compra uma operaria
+  await page.getByRole('button', { name: 'Colônia' }).click();
+  const col = page.getByTestId('colony-panel');
+  await expect(col).toBeVisible();
+  await col.getByRole('button', { name: /Ninho das Operárias/ }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'tests/e2e/__screenshots__/colony.png' });
+  expect(errors).toEqual([]);
 });
 
 test('stress: 300 inimigos, registra FPS', async ({ page }) => {

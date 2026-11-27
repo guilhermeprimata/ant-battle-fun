@@ -54,6 +54,14 @@ export const BiomeSchema = z.object({
   escortId: z.string(),
 });
 
+export const ChamberDefSchema = z.object({
+  id: z.enum(['workers', 'fungus', 'nursery', 'pantry', 'barracks', 'throne']),
+  baseCost: z.number().positive(),
+  growth: z.number().gt(1),
+  maxLevel: z.number().int().positive().optional(),
+});
+
 export type AntData = z.infer<typeof AntDefSchema>;
 export type EnemyData = z.infer<typeof EnemyDefSchema>;
 export type BiomeData = z.infer<typeof BiomeSchema>;
+export type ChamberData = z.infer<typeof ChamberDefSchema>;

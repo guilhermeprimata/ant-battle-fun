@@ -7,14 +7,16 @@ import { buildWorld, getBiome, pathTiles } from '../data/world';
 import { Rng } from '../core/math/rng';
 import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
 import { WorldView } from './WorldView';
-import { TILE_H, TILE_THICK, depthOf, pickTile, toScreen } from './iso';
-import type { AbfDebug } from '../debug';
+import { TILE_H, TILE_THICK, depthOf, pickTile, toGrid, toScreen } from './iso';
+import type { AbfDebug, ActiveView } from '../debug';
+import type { ColonyScene } from './ColonyScene';
 
 type AbfWin = { __abf: { debug: AbfDebug } };
 
 export const sceneBus = {
   onTileTap: (_t: Pt) => {},
   onTick: () => {},
+  setView: (_v: ActiveView) => {},
 };
 
 export class DefenseScene extends Phaser.Scene {
@@ -52,6 +54,19 @@ export class DefenseScene extends Phaser.Scene {
 
     this.events.on('tileTapped', (t: Pt) => sceneBus.onTileTap(t));
 
+    this.scene.launch('Colony');
+    const colony = this.scene.get('Colony') as ColonyScene;
+    colony.setSimulation(this.sim);
+
+    const setView = (v: ActiveView): void => {
+      const isColony = v === 'colony';
+      this.cameras.main.setVisible(!isColony);
+      this.input.enabled = !isColony;
+      colony.cameras.main.setVisible(isColony);
+      if (isColony) this.scene.bringToTop('Colony');
+    };
+    sceneBus.setView = setView;
+
     (window as unknown as AbfWin).__abf.debug = {
       sim: this.sim,
       fps: 0,
@@ -64,6 +79,7 @@ export class DefenseScene extends Phaser.Scene {
         for (let i = 0; i < n; i++) this.sim.tick();
         sceneBus.onTick();
       },
+      setView,
     };
     sceneBus.onTick();
   }
@@ -71,6 +87,7 @@ export class DefenseScene extends Phaser.Scene {
   private setupDemo(): void {
     const s = this.sim.state;
     s.food = D(5000);
+    s.larvae = 20;
     s.larvaeMax = 20;
     const picks: [string, string][] = [
       ['4,4', 'soldier'],
@@ -163,6 +180,15 @@ export class DefenseScene extends Phaser.Scene {
       }
       this.lastTap = now;
       const w = cam.getWorldPoint(p.x, p.y);
+      // checa clique em migalha antes de abrir tile
+      const g = toGrid(w.x, w.y + TILE_H / 2 - 6);
+      for (const c of this.sim.state.crumbs) {
+        if (Math.hypot(c.x - g.x, c.y - g.y) <= 0.7) {
+          this.sim.collectCrumb(c.id);
+          sceneBus.onTick();
+          return;
+        }
+      }
       const t = pickTile(w.x, w.y + TILE_H / 2 - 6, size);
       if (t) this.events.emit('tileTapped', t);
     });

@@ -20,4 +20,6 @@
 | 15 | Nome | **Ant Battle & Fun** |
 
 ## Decisões de implementação
-<!-- O agente acrescenta aqui: data · fase · decisão · motivo -->
+- 2026-11-26 · F00/F04 · Playwright configurado com `workers: 1` e `--use-gl=angle --use-angle=swiftshader` para estabilidade WebGL no Windows headless.
+- 2026-11-26 · F04 · Bloqueadoras (Cortadeira) só podem ser posicionadas em tiles da trilha; demais formigas nos tiles construíveis adjacentes.
+- 2026-11-26 · F04 · Habilidade Chuva de Ácido usa `50×` a média de dano das formigas com ataque (mínimo 10) em raio 3.0.

@@ -1,6 +1,8 @@
 import type { Simulation } from './core/sim/simulation';
 import type { Pt } from './core/types';
 
+export type ActiveView = 'defense' | 'colony';
+
 /** Ganchos de debug expostos em window.__abf.debug (testes e dev menu). */
 export interface AbfDebug {
   sim?: Simulation;
@@ -9,4 +11,5 @@ export interface AbfDebug {
   stressCount: () => number;
   selectTile?: (t: Pt | null) => void;
   stepTicks?: (n: number) => void;
+  setView?: (v: ActiveView) => void;
 }

@@ -306,6 +306,19 @@ export class TextureFactory {
     g.fillStyle(0xffffff, 1);
     g.fillCircle(4, 4, 3.5);
     done('particle', 8, 8);
+    // migalha clicavel
+    g.fillStyle(OUT, 1);
+    g.fillCircle(12, 12, 9);
+    g.fillStyle(0xffc83d, 1);
+    g.fillCircle(12, 12, 7);
+    g.fillStyle(0xffe999, 1);
+    g.fillCircle(10, 10, 2.5);
+    done('crumb', 24, 24);
+    // operaria (colonia)
+    for (let f = 0; f < FRAMES; f++) {
+      drawAnt(g, 28, 24, 0xc27b38, f / FRAMES, 0.9);
+      done(`worker_ant:${f}`, 56, 48);
+    }
     // formigas
     for (const a of ANTS) {
       const acc = ({ soldier: 'helmet', spitter: 'goggles', cutter: 'leaf', bomber: 'fuse', healer: 'cross' } as Record<string, string>)[a.id];

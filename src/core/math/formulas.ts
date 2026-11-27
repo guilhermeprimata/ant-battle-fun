@@ -16,29 +16,42 @@ export function enemyReward(base: number, n: number): Decimal {
   return D(base).mul(D(BALANCE.rewardGrowth).pow(n - 1));
 }
 
-/** Custo para subir do nivel L para L+1. */
-export function levelCost(base: number, level: number): Decimal {
-  return D(base).mul(D(BALANCE.costGrowth).pow(level - 1));
+/** Custo exponencial generico: base * growth^exp. */
+export function geomCost(base: number, growth: number, exp: number): Decimal {
+  return D(base).mul(D(growth).pow(exp));
 }
 
-/** Custo total para subir `count` niveis a partir de `level` (soma geometrica fechada). */
-export function levelCostBulk(base: number, level: number, count: number): Decimal {
+/** Soma geometrica fechada para `count` compras a partir do expoente `exp`. */
+export function geomCostBulk(base: number, growth: number, exp: number, count: number): Decimal {
   if (count <= 0) return D(0);
-  const r = BALANCE.costGrowth;
-  const first = levelCost(base, level);
-  return first.mul(D(r).pow(count).sub(1)).div(r - 1);
+  const first = geomCost(base, growth, exp);
+  return first.mul(D(growth).pow(count).sub(1)).div(growth - 1);
 }
 
-/** Maior numero de niveis comprados com `budget` a partir de `level`, limitado por `cap` niveis. */
-export function maxAffordableLevels(base: number, level: number, budget: Decimal, cap: number): number {
-  const first = levelCost(base, level);
+/** Maior quantidade compravel com `budget`, limitada por `cap`. */
+export function maxAffordableGeom(base: number, growth: number, exp: number, budget: Decimal, cap: number): number {
+  if (cap <= 0) return 0;
+  const first = geomCost(base, growth, exp);
   if (budget.lt(first)) return 0;
-  const r = BALANCE.costGrowth;
-  // budget >= first*(r^k-1)/(r-1)  =>  k <= log_r(budget*(r-1)/first + 1)
-  const k = Math.floor(budget.mul(r - 1).div(first).add(1).log10() / Math.log10(r));
+  const k = Math.floor(budget.mul(growth - 1).div(first).add(1).log10() / Math.log10(growth));
   let n = Math.max(0, Math.min(k, cap));
-  while (n > 0 && levelCostBulk(base, level, n).gt(budget)) n--;
+  while (n > 0 && geomCostBulk(base, growth, exp, n).gt(budget)) n--;
   return n;
+}
+
+/** Custo para subir uma formiga do nivel L para L+1. */
+export function levelCost(base: number, level: number): Decimal {
+  return geomCost(base, BALANCE.costGrowth, level - 1);
+}
+
+/** Custo total para subir `count` niveis a partir de `level`. */
+export function levelCostBulk(base: number, level: number, count: number): Decimal {
+  return geomCostBulk(base, BALANCE.costGrowth, level - 1, count);
+}
+
+/** Maior numero de niveis comprados com `budget` a partir de `level`, limitado por `cap`. */
+export function maxAffordableLevels(base: number, level: number, budget: Decimal, cap: number): number {
+  return maxAffordableGeom(base, BALANCE.costGrowth, level - 1, budget, cap);
 }
 
 /** Dano por ataque de uma formiga de nivel L (GDD 4.4). */

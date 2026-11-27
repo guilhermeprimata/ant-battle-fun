@@ -1,8 +1,9 @@
 import type { Pt, WorldConfig } from '../core/types';
 import { ANTS } from './ants';
 import { BIOMES } from './biomes';
+import { CHAMBERS } from './chambers';
 import { ENEMIES } from './enemies';
-import { AntDefSchema, BiomeSchema, EnemyDefSchema, type BiomeData } from './schemas';
+import { AntDefSchema, BiomeSchema, ChamberDefSchema, EnemyDefSchema, type BiomeData } from './schemas';
 
 /** Tiles inteiros ocupados por uma trilha (segmentos alinhados aos eixos). */
 export function pathTiles(paths: Pt[][]): Set<string> {
@@ -52,6 +53,7 @@ export function getBiome(id: string): BiomeData {
 export function validateData(): void {
   ANTS.forEach((a) => AntDefSchema.parse(a));
   ENEMIES.forEach((e) => EnemyDefSchema.parse(e));
+  CHAMBERS.forEach((c) => ChamberDefSchema.parse(c));
   const ids = new Set(ENEMIES.map((e) => e.id));
   BIOMES.forEach((b) => {
     BiomeSchema.parse(b);

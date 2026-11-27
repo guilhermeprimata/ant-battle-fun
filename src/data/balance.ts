@@ -31,5 +31,11 @@ export const BALANCE = {
   acidRainMult: 50,
   acidRainUnlockWave: 10,
   bossAbilityEvery: 5,
+  crumbChance: 0.08,
+  crumbTtl: 6,
+  crumbMult: 5,
+  larvaIntervalSec: 20,
+  baseOfflineCapSec: 8 * 3600,
+  maxOfflineCapSec: 24 * 3600,
   laneUnlockWaves: [1, 20, 35] as readonly number[],
 } as const;

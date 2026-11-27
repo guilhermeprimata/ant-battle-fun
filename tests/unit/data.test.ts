@@ -28,6 +28,7 @@ describe('dados', () => {
   it('mundo real roda: jogo simulado chega longe com formigas', () => {
     const sim = new Simulation(buildWorld(), createInitialState(5));
     sim.state.food = D(3000);
+    sim.state.larvae = 30;
     sim.state.larvaeMax = 30;
     const tiles = sim.cfg.buildable.filter((k) => k.startsWith('5,') || k.startsWith('4,')).slice(0, 8);
     tiles.forEach((k, i) => {

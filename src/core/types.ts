@@ -8,6 +8,7 @@ export interface Pt {
 export type DmgType = 'physical' | 'acid' | 'fire' | 'poison';
 export type TargetMode = 'ground' | 'air' | 'both';
 export type Priority = 'first' | 'strongest' | 'weakest' | 'air';
+export type ChamberId = 'workers' | 'fungus' | 'nursery' | 'pantry' | 'barracks' | 'throne';
 
 export interface AntDef {
   id: string;
@@ -117,12 +118,23 @@ export interface GooZone {
   t: number;
 }
 
+export interface Crumb {
+  id: number;
+  x: number;
+  y: number;
+  value: Decimal;
+  ttl: number;
+}
+
 export interface GameState {
   seed: number;
   rng: number;
   tick: number;
   food: Decimal;
+  larvae: number;
   larvaeMax: number;
+  larvaTimer: number;
+  chambers: Record<ChamberId, number>;
   queenHp: number;
   queenMaxHp: number;
   wave: number;
@@ -138,6 +150,7 @@ export interface GameState {
   enemies: Enemy[];
   ants: AntInst[];
   gooZones: GooZone[];
+  crumbs: Crumb[];
   nextId: number;
   speed: number;
   kills: number;
@@ -159,4 +172,7 @@ export type SimEvent =
   | { t: 'antSold'; id: number }
   | { t: 'antDied'; id: number }
   | { t: 'bossSpawned'; def: string }
-  | { t: 'ability'; kind: 'acidRain'; x: number; y: number; radius: number };
+  | { t: 'ability'; kind: 'acidRain'; x: number; y: number; radius: number }
+  | { t: 'crumbDropped'; id: number; x: number; y: number; value: Decimal }
+  | { t: 'crumbCollected'; id: number; value: Decimal }
+  | { t: 'chamberUpgraded'; id: ChamberId; level: number };

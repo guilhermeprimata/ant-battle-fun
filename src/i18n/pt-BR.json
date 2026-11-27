@@ -33,6 +33,21 @@
   "tab.missions": "Missões",
   "tab.settings": "Configurações",
 
+  "chamber.workers.name": "Ninho das Operárias",
+  "chamber.workers.desc": "+1 Operária (1 Comida/s × bônus)",
+  "chamber.fungus.name": "Câmara de Fungos",
+  "chamber.fungus.desc": "+8% produção das Operárias",
+  "chamber.nursery.name": "Berçário",
+  "chamber.nursery.desc": "+2 de limite de Larvas",
+  "chamber.pantry.name": "Despensa",
+  "chamber.pantry.desc": "+30 min de limite offline",
+  "chamber.barracks.name": "Quartel",
+  "chamber.barracks.desc": "+1 slot de horda",
+  "chamber.throne.name": "Trono da Rainha",
+  "chamber.throne.desc": "+10% HP da Rainha e +2% dano global",
+  "colony.idleRate": "+{rate}/s",
+  "colony.larvaNext": "Próxima larva em {s}s",
+
   "biome.garden": "Jardim",
 
   "ant.soldier.name": "Soldada",

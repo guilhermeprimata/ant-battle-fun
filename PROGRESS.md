@@ -10,8 +10,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F02 | Dados, schemas e i18n base | F01 | DONE | 2026-11-27 22:49 | 2026-11-27 22:51 |
 | F03 | Renderização isométrica e arte procedural | F02 | DONE | 2026-11-27 22:51 | 2026-11-27 22:55 |
 | F04 | Combate de defesa (MVP) | F03 | DONE | 2026-11-27 22:55 | 2026-11-27 23:04 |
-| F05 | Economia e camada idle | F04 | IN_PROGRESS | 2026-11-27 23:04 |  |
-| F06 | UI/HUD (Preact) | F05 | TODO |  |  |
+| F05 | Economia e camada idle | F04 | DONE | 2026-11-27 23:04 | 2026-11-27 23:09 |
+| F06 | UI/HUD (Preact) | F05 | IN_PROGRESS | 2026-11-27 23:09 |  |
 | F07 | Save/Load e offline → **v0.1-mvp** | F06 | TODO |  |  |
 | F08 | Conteúdo V1 de defesa | F07 | TODO |  |  |
 | F09 | Enxamear e Árvore de Pesquisa | F08 | TODO |  |  |
@@ -50,3 +50,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 - Bloqueio na trilha (Cortadeira ate 3 alvos, sofre dano e morre), AoE (Bombardeira), Cura (Curandeira), voadores, gosma da Lesma, invocacao do Cupim Rei, stomp do Louva-a-Deus Rei, Chuva de Acido da Rainha (onda 10+, energia por abate).
 - WorldView com barras de HP, flash de acerto, numeros flutuantes, pop de morte, aneis AoE/cura e HUD minimo + seletor de tile.
 - Fix Playwright Windows: ANGLE SwiftShader + workers=1.
+
+### F05 - 2026-11-27 23:09 - DONE
+- Economia idle: 6 camaras (Ninho, Fungos, Bercario, Despensa, Quartel, Trono), operarias geram Comida/s, larvas regeneram a cada 20s ate o limite.
+- Migalhas clicaveis (8% chance, 6s TTL), upgrades x1/x10/xMax ate 1e300, pipeline de modificadores (core/economy/modifiers.ts).
+- Cena ColonyScene em corte isometrico com operarias andando. 35 testes unitarios + 4 e2e verdes.

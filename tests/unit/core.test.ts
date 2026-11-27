@@ -55,6 +55,7 @@ describe('rng', () => {
 function run(seed: number, ticks: number): Simulation {
   const sim = new Simulation(testWorld(), createInitialState(seed));
   sim.state.food = D(5000);
+  sim.state.larvae = 20;
   sim.state.larvaeMax = 20;
   sim.placeAnt(5, 4, 'soldier');
   sim.placeAnt(5, 6, 'spitter');
@@ -128,6 +129,7 @@ describe('simulacao', () => {
     expect(sim.sellAnt(a.id)).toBe(true);
     expect(sim.state.food.gt(before)).toBe(true);
     expect(sim.sellAnt(a.id)).toBe(false);
+    sim.state.larvae = 1;
     sim.state.larvaeMax = 1;
     sim.placeAnt(5, 4, 'soldier');
     expect(sim.placeAnt(6, 4, 'soldier')).toBeNull();
@@ -192,6 +194,7 @@ describe('simulacao', () => {
   it('bloqueio na trilha: segura ate 3 terrestres, sofre dano, morre e libera; voador passa', () => {
     const sim = new Simulation(testWorld(), createInitialState(1));
     sim.state.food = D(1000);
+    sim.state.larvae = 10;
     sim.state.larvaeMax = 10;
     // bloqueadora nao vai fora da trilha e normal nao vai na trilha
     expect(sim.placeAnt(5, 4, 'cutter')).toBeNull();
@@ -223,6 +226,7 @@ describe('simulacao', () => {
   it('AoE da Bombardeira e cura da Curandeira', () => {
     const sim = new Simulation(testWorld(), createInitialState(1));
     sim.state.food = D(1000);
+    sim.state.larvae = 10;
     sim.state.larvaeMax = 10;
     const bomber = sim.placeAnt(5, 4, 'bomber')!;
     const cutter = sim.placeAnt(5, 5, 'cutter')!;
@@ -247,6 +251,7 @@ describe('simulacao', () => {
   it('lesma deixa gosma que acelera aliados; chefes invocam e atordoam', () => {
     const sim = new Simulation(testWorld(), createInitialState(1));
     sim.state.food = D(1000);
+    sim.state.larvae = 10;
     sim.state.larvaeMax = 10;
     const sol = sim.placeAnt(5, 4, 'soldier')!;
     sim.state.waveActive = true;
