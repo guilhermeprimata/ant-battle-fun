@@ -1,0 +1,50 @@
+import { BALANCE } from '../../data/balance';
+import { D } from '../math/decimal';
+import type { GameState } from '../types';
+
+export function createInitialState(seed = 1): GameState {
+  return {
+    seed,
+    rng: seed >>> 0,
+    tick: 0,
+    food: D(BALANCE.startFood),
+    larvaeMax: BALANCE.startLarvae,
+    queenHp: BALANCE.queenBaseHp,
+    queenMaxHp: BALANCE.queenBaseHp,
+    wave: 1,
+    maxWave: 1,
+    waveActive: false,
+    waveTime: 0,
+    spawnQueue: [],
+    waveGap: 1,
+    farm: false,
+    farmTimer: 0,
+    autoAdvance: true,
+    enemies: [],
+    ants: [],
+    nextId: 1,
+    speed: 1,
+    kills: 0,
+  };
+}
+
+/** Hash FNV do estado relevante, para testes de determinismo. */
+export function stateHash(s: GameState): string {
+  const parts: string[] = [
+    String(s.tick),
+    String(s.rng),
+    s.food.toString(),
+    s.queenHp.toFixed(6),
+    String(s.wave),
+    String(s.kills),
+    ...s.enemies.map((e) => `${e.id}:${e.def}:${e.hp.toString()}:${e.d.toFixed(5)}`),
+    ...s.ants.map((a) => `${a.id}:${a.def}:${a.level}:${a.cd.toFixed(5)}`),
+  ];
+  let h = 0x811c9dc5;
+  const str = parts.join('|');
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16);
+}

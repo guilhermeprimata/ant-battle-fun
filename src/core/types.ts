@@ -1,0 +1,138 @@
+import type { Decimal } from './math/decimal';
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+
+export type DmgType = 'physical' | 'acid' | 'fire' | 'poison';
+export type TargetMode = 'ground' | 'air' | 'both';
+export type Priority = 'first' | 'strongest' | 'weakest' | 'air';
+
+export interface AntDef {
+  id: string;
+  cost: number;
+  larvae: number;
+  hp: number;
+  damage: number;
+  /** ataques por segundo */
+  rate: number;
+  /** alcance em tiles */
+  range: number;
+  dmgType: DmgType;
+  targets: TargetMode;
+  /** se verdadeiro a formiga fica na trilha e bloqueia */
+  blocker?: boolean;
+  blockCount?: number;
+  slow?: { factor: number; dur: number };
+  stun?: number;
+  aoe?: number;
+  heal?: { perSec: number; radius: number; queenPerSec: number };
+}
+
+export interface EnemyDef {
+  id: string;
+  hp: number;
+  /** tiles por segundo */
+  speed: number;
+  armor: number;
+  acidRes: number;
+  queenDmg: number;
+  reward: number;
+  flying: boolean;
+}
+
+export interface WavePoolEntry {
+  id: string;
+  weight: number;
+  fromWave: number;
+}
+
+export interface WorldConfig {
+  /** trilhas (waypoints em coordenadas de tile) */
+  paths: Pt[][];
+  /** tiles construiveis "x,y" */
+  buildable: string[];
+  /** tile da rainha */
+  queen: Pt;
+  antDefs: Record<string, AntDef>;
+  enemyDefs: Record<string, EnemyDef>;
+  wavePool: WavePoolEntry[];
+  bossId: string;
+  escortId: string;
+}
+
+export interface Enemy {
+  id: number;
+  def: string;
+  lane: number;
+  hp: Decimal;
+  maxHp: Decimal;
+  reward: Decimal;
+  boss: boolean;
+  /** distancia percorrida na trilha (tiles) */
+  d: number;
+  x: number;
+  y: number;
+  slowF: number;
+  slowT: number;
+  stunT: number;
+  dotDps: Decimal | null;
+  dotT: number;
+  /** id da formiga bloqueando, ou 0 */
+  blockedBy: number;
+}
+
+export interface AntInst {
+  id: number;
+  def: string;
+  x: number;
+  y: number;
+  level: number;
+  cd: number;
+  hp: number;
+  prio: Priority;
+  spent: Decimal;
+}
+
+export interface SpawnEntry {
+  def: string;
+  delay: number;
+  boss: boolean;
+}
+
+export interface GameState {
+  seed: number;
+  rng: number;
+  tick: number;
+  food: Decimal;
+  larvaeMax: number;
+  queenHp: number;
+  queenMaxHp: number;
+  wave: number;
+  maxWave: number;
+  waveActive: boolean;
+  /** segundos desde o inicio da onda atual */
+  waveTime: number;
+  spawnQueue: SpawnEntry[];
+  waveGap: number;
+  farm: boolean;
+  farmTimer: number;
+  autoAdvance: boolean;
+  enemies: Enemy[];
+  ants: AntInst[];
+  nextId: number;
+  speed: number;
+  kills: number;
+}
+
+export type SimEvent =
+  | { t: 'waveStarted'; wave: number }
+  | { t: 'waveCleared'; wave: number }
+  | { t: 'enemyKilled'; id: number; def: string; boss: boolean; reward: Decimal; x: number; y: number }
+  | { t: 'attack'; ant: number; target: number; damage: Decimal; fromX: number; fromY: number; toX: number; toY: number }
+  | { t: 'queenDamaged'; amount: number; hp: number }
+  | { t: 'queenDefeated'; fellTo: number }
+  | { t: 'antPlaced'; id: number }
+  | { t: 'antUpgraded'; id: number; level: number }
+  | { t: 'antSold'; id: number };

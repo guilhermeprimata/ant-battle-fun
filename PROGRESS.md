@@ -39,3 +39,7 @@ Status: `TODO` Â· `IN_PROGRESS` Â· `DONE` Â· `BLOCKED` Â· `BLOCKED-USER`
 - Vite+TS strict+Phaser+Preact, ESLint (core puro), Vitest, Playwright (porta 4391), scripts npm.
 - Windows: usar npm.cmd/npx.cmd (npm.ps1 bloqueado por ExecutionPolicy).
 - Porta 4173 estava ocupada por outro servico; smoke usa 4391.
+
+### F01 - 2026-11-27 22:48 - DONE
+- Core puro: rng mulberry32, formulas (Decimal), Simulation (ondas, movimento, alvo, status, recompensa, derrota/farm), comandos place/upgrade/sell. 17 testes, cobertura core 97%.
+- Decisao: ataques sao hitscan com evento 'attack' (render desenha projetil). Bloqueio/AoE/cura ficam para F04.
