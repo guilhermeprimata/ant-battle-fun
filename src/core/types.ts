@@ -40,6 +40,8 @@ export interface EnemyDef {
   queenDmg: number;
   reward: number;
   flying: boolean;
+  /** tracos especiais (ex.: 'swarm', 'splits', 'revives') tratados por sistemas dedicados */
+  traits?: string[];
 }
 
 export interface WavePoolEntry {

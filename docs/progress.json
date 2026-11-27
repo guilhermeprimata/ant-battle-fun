@@ -1,0 +1,29 @@
+{
+  "phases": {
+    "F00": {
+      "status": "DONE",
+      "start": "2026-11-27 22:49",
+      "end": "2026-11-27 22:49"
+    },
+    "F01": {
+      "status": "DONE",
+      "start": "2026-11-27 22:49",
+      "end": "2026-11-27 22:49"
+    },
+    "F02": {
+      "status": "DONE",
+      "start": "2026-11-27 22:49",
+      "end": "2026-11-27 22:51"
+    },
+    "F03": {
+      "status": "IN_PROGRESS",
+      "start": "2026-11-27 22:51",
+      "end": ""
+    }
+  },
+  "log": [
+    "### F00 - 2026-11-27 22:49 - DONE\n- Vite+TS strict+Phaser+Preact, ESLint (core puro), Vitest, Playwright (porta 4391), scripts npm.\n- Windows: usar npm.cmd/npx.cmd (npm.ps1 bloqueado por ExecutionPolicy).\n- Porta 4173 ocupada por outro servico; smoke usa 4391.",
+    "### F01 - 2026-11-27 22:49 - DONE\n- Core puro: rng mulberry32, formulas (Decimal), Simulation (ondas, movimento, alvo, status, recompensa, derrota/farm), comandos place/upgrade/sell. 17 testes, cobertura core 97%.\n- Decisao: ataques sao hitscan com evento 'attack' (render desenha o projetil). Bloqueio/AoE/cura ficam na F04.",
+    "### F02 - 2026-11-27 22:51 - DONE\n- Schemas zod, dados (5 formigas, 7 inimigos, bioma Jardim 16x16 com 3 trilhas, tiles construiveis derivados), i18n (t, plural, fallback pt-BR, 5 locales), formatNumber, check-i18n. 24 testes."
+  ]
+}

@@ -17,7 +17,7 @@
     "smoke": "playwright test",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
     "balance": "echo balance-placeholder",
-    "i18n:check": "echo i18n-placeholder"
+    "i18n:check": "tsx scripts/check-i18n.ts"
   },
   "keywords": [],
   "author": "",
@@ -36,6 +36,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
     "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.15.0",
     "prettier": "^3.10.1",

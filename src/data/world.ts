@@ -1,0 +1,75 @@
+import type { Pt, WorldConfig } from '../core/types';
+import { ANTS } from './ants';
+import { BIOMES } from './biomes';
+import { ENEMIES } from './enemies';
+import { AntDefSchema, BiomeSchema, EnemyDefSchema, type BiomeData } from './schemas';
+
+/** Tiles inteiros ocupados por uma trilha (segmentos alinhados aos eixos). */
+export function pathTiles(paths: Pt[][]): Set<string> {
+  const set = new Set<string>();
+  for (const p of paths) {
+    for (let i = 1; i < p.length; i++) {
+      const a = p[i - 1]!;
+      const b = p[i]!;
+      const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+      for (let s = 0; s <= steps; s++) {
+        const x = Math.round(a.x + ((b.x - a.x) * s) / steps);
+        const y = Math.round(a.y + ((b.y - a.y) * s) / steps);
+        set.add(`${x},${y}`);
+      }
+    }
+  }
+  return set;
+}
+
+/** Tiles construiveis: vizinhos (8-conectados) da trilha que nao sao trilha nem a rainha. */
+export function buildableTiles(biome: BiomeData): string[] {
+  const path = pathTiles(biome.paths);
+  const out = new Set<string>();
+  for (const key of path) {
+    const [px, py] = key.split(',').map(Number) as [number, number];
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        const x = px + dx;
+        const y = py + dy;
+        const k = `${x},${y}`;
+        if (x < 0 || y < 0 || x >= biome.size || y >= biome.size) continue;
+        if (path.has(k)) continue;
+        if (x === biome.queen.x && y === biome.queen.y) continue;
+        out.add(k);
+      }
+  }
+  return [...out].sort();
+}
+
+export function getBiome(id: string): BiomeData {
+  const b = BIOMES.find((x) => x.id === id);
+  if (!b) throw new Error(`bioma desconhecido: ${id}`);
+  return b;
+}
+
+/** Valida todos os dados (zod). Chamado nos testes e no boot em dev. */
+export function validateData(): void {
+  ANTS.forEach((a) => AntDefSchema.parse(a));
+  ENEMIES.forEach((e) => EnemyDefSchema.parse(e));
+  const ids = new Set(ENEMIES.map((e) => e.id));
+  BIOMES.forEach((b) => {
+    BiomeSchema.parse(b);
+    for (const p of b.wavePool) if (!ids.has(p.id)) throw new Error(`inimigo ${p.id} nao existe`);
+    if (!ids.has(b.bossId) || !ids.has(b.escortId)) throw new Error('boss/escort invalido');
+  });
+}
+
+export function buildWorld(biomeId = 'garden'): WorldConfig {
+  const b = getBiome(biomeId);
+  return {
+    paths: b.paths,
+    buildable: buildableTiles(b),
+    queen: b.queen,
+    antDefs: Object.fromEntries(ANTS.map((a) => [a.id, a])),
+    enemyDefs: Object.fromEntries(ENEMIES.map((e) => [e.id, e])),
+    wavePool: b.wavePool,
+    bossId: b.bossId,
+    escortId: b.escortId,
+  };
+}

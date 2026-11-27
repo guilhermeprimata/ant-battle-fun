@@ -1,0 +1,58 @@
+import { z } from 'zod';
+
+export const AntDefSchema = z.object({
+  id: z.string().min(1),
+  cost: z.number().positive(),
+  larvae: z.number().int().positive(),
+  hp: z.number().positive(),
+  damage: z.number().min(0),
+  rate: z.number().positive(),
+  range: z.number().positive(),
+  dmgType: z.enum(['physical', 'acid', 'fire', 'poison']),
+  targets: z.enum(['ground', 'air', 'both']),
+  blocker: z.boolean().optional(),
+  blockCount: z.number().int().positive().optional(),
+  slow: z.object({ factor: z.number().min(0).max(1), dur: z.number().positive() }).optional(),
+  stun: z.number().positive().optional(),
+  aoe: z.number().positive().optional(),
+  heal: z.object({ perSec: z.number(), radius: z.number(), queenPerSec: z.number() }).optional(),
+  color: z.number().int(),
+});
+
+export const EnemyDefSchema = z.object({
+  id: z.string().min(1),
+  hp: z.number().positive(),
+  speed: z.number().positive(),
+  armor: z.number().min(0).max(0.95),
+  acidRes: z.number().min(-1).max(0.95),
+  queenDmg: z.number().positive(),
+  reward: z.number().positive(),
+  flying: z.boolean(),
+  traits: z.array(z.string()).optional(),
+  color: z.number().int(),
+});
+
+const Pt = z.object({ x: z.number(), y: z.number() });
+
+export const BiomeSchema = z.object({
+  id: z.string(),
+  size: z.number().int().positive(),
+  waves: z.tuple([z.number().int(), z.number().int()]),
+  palette: z.object({
+    tileA: z.number().int(),
+    tileB: z.number().int(),
+    path: z.number().int(),
+    build: z.number().int(),
+    deco: z.number().int(),
+    bg: z.number().int(),
+  }),
+  paths: z.array(z.array(Pt).min(2)).min(1).max(3),
+  queen: Pt,
+  wavePool: z.array(z.object({ id: z.string(), weight: z.number().positive(), fromWave: z.number().int().positive() })).min(1),
+  bossId: z.string(),
+  escortId: z.string(),
+});
+
+export type AntData = z.infer<typeof AntDefSchema>;
+export type EnemyData = z.infer<typeof EnemyDefSchema>;
+export type BiomeData = z.infer<typeof BiomeSchema>;

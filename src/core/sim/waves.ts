@@ -10,12 +10,16 @@ export function generateWave(cfg: WorldConfig, wave: number, count: number, rng:
   const isBoss = wave % BALANCE.bossEvery === 0;
   // ondas tematicas a cada 5: enxame rapido do ultimo tipo do pool
   const themed = wave % 5 === 0 && !isBoss;
+  const fastest = pool.reduce<string | null>(
+    (best, p) => (best === null || (cfg.enemyDefs[p.id]?.speed ?? 0) > (cfg.enemyDefs[best]?.speed ?? 0) ? p.id : best),
+    null,
+  );
   const n = themed ? Math.floor(count * 1.5) : count;
   const gap = themed ? BALANCE.spawnGapSec * 0.5 : BALANCE.spawnGapSec;
   for (let i = 0; i < n; i++) {
     let id: string;
-    if (themed && pool.length > 0) {
-      id = pool[pool.length - 1]!.id;
+    if (themed && fastest) {
+      id = fastest;
     } else {
       let r = rng.next() * total;
       id = pool[0]?.id ?? cfg.escortId;
