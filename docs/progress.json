@@ -79,6 +79,11 @@
       "status": "DONE",
       "start": "2026-11-27 00:14",
       "end": "2026-11-27 00:18"
+    },
+    "F16": {
+      "status": "DONE",
+      "start": "2026-11-27 00:18",
+      "end": "2026-11-27 00:26"
     }
   },
   "log": [
@@ -100,6 +105,8 @@
     "### F14 - 2026-11-27 00:08 - IN_PROGRESS\nIniciando internacionalizacao completa (en-US, es-ES, zh-CN, ru-RU), i18n:check estrito e deteccao automatica.",
     "### F14 - 2026-11-27 00:14 - DONE\nTraducao completa de 431 chaves em 5 idiomas (pt-BR, en-US, es-ES, zh-CN, ru-RU), i18n:check --strict verde, deteccao automatica e screenshots nos 5 idiomas. 60 unit + 11 e2e OK. Tag v1.0.",
     "### F15 - 2026-11-27 00:14 - IN_PROGRESS\nIniciando eventos sazonais (calendario, Computus, Lunar 2026-2035, trilha, loja e rainhas de evento).",
-    "### F15 - 2026-11-27 00:18 - DONE\n6 eventos sazonais (Lunar 2026-2035, Pascoa Computus, Junina, Verao, Halloween, Natal virada de ano), moeda com conversao 10:1 apos 7d, trilha 10 marcos, loja, chefe a cada 25 ondas e reskin ?event=. 62 unit + 12 e2e OK."
+    "### F15 - 2026-11-27 00:18 - DONE\n6 eventos sazonais (Lunar 2026-2035, Pascoa Computus, Junina, Verao, Halloween, Natal virada de ano), moeda com conversao 10:1 apos 7d, trilha 10 marcos, loja, chefe a cada 25 ondas e reskin ?event=. 62 unit + 12 e2e OK.",
+    "### F16 - 2026-11-27 00:18 - IN_PROGRESS\nIniciando conteudo maximo (formigas 9-12, Selva, Abismo Infinito com mutadores, 5 rivais Selva, contra-ataques, skins e conquistas).",
+    "### F16 - 2026-11-27 00:26 - DONE\nFormigas 9-12 com evolucoes, Bioma Selva (251-300 + Imperatriz + 5 rivais), Abismo Infinito (301+ com 6 mutadores), contra-ataques de rivais, 84 skins e i18n completo (494 chaves). 65 unit + 13 e2e OK."
   ]
 }

@@ -25,6 +25,7 @@ import { buyResearchNode, researchLevel } from '../research/research';
 import { createInitialState } from '../state/state';
 import type { AntInst, ChamberId, DmgType, Enemy, GameState, Minion, Pt, Priority, SimEvent, WorldConfig } from '../types';
 import { effectiveBlockCount, isSwampPuddle, resolveEvo } from './traits';
+import { computeMutatorEffects, mutatorsForWave } from './mutators';
 import { generateWave } from './waves';
 
 type Listener = (e: SimEvent) => void;
@@ -507,6 +508,23 @@ export class Simulation {
     return true;
   }
 
+  /** Dispara onda especial de contra-ataque de um rival conquistado (GDD 5.4). */
+  triggerCounterAttack(rivalId: string): boolean {
+    const s = this.state;
+    if (!s.territories.includes(rivalId)) return false;
+    s.counterAttackRivalId = rivalId;
+    s.enemies = [];
+    s.spawnQueue = [];
+    s.waveActive = true;
+    s.waveTime = 0;
+    for (let i = 0; i < 10; i++) {
+      s.spawnQueue.push({ def: this.cfg.escortId, delay: i * 0.6, boss: false });
+    }
+    s.spawnQueue.push({ def: this.cfg.bossId, delay: 6.5, boss: true });
+    this.emit({ t: 'waveStarted', wave: s.wave });
+    return true;
+  }
+
   checkAchievements(): void {
     const unlocked = evaluateAchievements(this.state);
     for (const u of unlocked) this.emit({ t: 'achievementUnlocked', id: u.id, gems: u.gems });
@@ -530,10 +548,16 @@ export class Simulation {
     }
     s.waveFoodEma = s.waveFoodEma.mul(1 - this.dt / 300);
 
-    // producao passiva de evolucoes (ex.: Cortadeira Jardineira)
+    // producao passiva de evolucoes (ex.: Cortadeira Jardineira) e Pote-de-Mel
     for (const a of s.ants) {
       const evo = resolveEvo(a);
-      if (evo.foodPerSec) s.food = s.food.add(D(evo.foodPerSec).mul(mods.foodGlobal).mul(this.dt));
+      const baseHoney = a.def === 'honeypot' ? 3 * a.level : 0;
+      const totalRate = (evo.foodPerSec ?? 0) + baseHoney;
+      if (totalRate > 0) {
+        const gain = D(totalRate).mul(mods.foodGlobal).mul(this.dt);
+        s.food = s.food.add(gain);
+        s.stats.totalFoodEarned = s.stats.totalFoodEarned.add(gain);
+      }
     }
 
     if (s.larvae < s.larvaeMax) {
@@ -620,6 +644,7 @@ export class Simulation {
 
   private startWave(): void {
     const s = this.state;
+    s.abyssMutators = mutatorsForWave(s.wave);
     const rng = new Rng(s.rng);
     s.spawnQueue = generateWave(this.cfg, s.wave, enemiesInWave(s.wave), rng);
     if (s.activeEventId && s.wave % 25 === 0 && !s.spawnQueue.some((q) => q.boss)) {
@@ -643,7 +668,8 @@ export class Simulation {
     const milestone = boss && defId === this.cfg.milestoneBossId;
     const hpMult = milestone ? BALANCE.bossHpMult * 2 : boss ? BALANCE.bossHpMult : 1;
     const rwMult = milestone ? BALANCE.bossRewardMult * 2 : boss ? BALANCE.bossRewardMult : 1;
-    const hp = enemyHp(def.hp, s.wave).mul(hpMult);
+    const mut = computeMutatorEffects(s.abyssMutators);
+    const hp = enemyHp(def.hp, s.wave).mul(hpMult * mut.enemyHpMult);
     const p = this.posOnPath(lane, d);
     const shield = def.traits?.includes('shield') ? enemyHp(100, s.wave).toNumber() : 0;
     const e: Enemy = {
@@ -652,7 +678,7 @@ export class Simulation {
       lane,
       hp,
       maxHp: hp,
-      reward: enemyReward(def.reward, s.wave).mul(rwMult),
+      reward: enemyReward(def.reward, s.wave).mul(rwMult * mut.rewardMult),
       boss,
       d,
       x: p.x,
@@ -761,6 +787,8 @@ export class Simulation {
       if (!def.flying && isSwampPuddle(this.cfg.biomeId, e.x, e.y)) mult *= 0.75;
       if (def.traits?.includes('roll') && (e.hitsTaken ?? 0) < 3) mult *= 2;
       if (def.traits?.includes('vacuum') && (e.vacuumPhase ?? 0) > 0) mult *= 1 + 0.3 * (e.vacuumPhase ?? 0);
+      const mut = computeMutatorEffects(s.abyssMutators);
+      mult *= mut.enemySpeedMult * (def.flying ? mut.flyingSpeedMult : 1);
 
       e.d += def.speed * (e.slowT > 0 ? e.slowF : 1) * mult * this.dt;
       const len = this.pathLength(e.lane);
@@ -823,6 +851,11 @@ export class Simulation {
 
   private queenFalls(): void {
     const s = this.state;
+    if (s.counterAttackRivalId) {
+      // perder contra-ataque suspende bonus do territorio por 1 hora (72000 ticks a 20Hz)
+      s.suspendedTerritories[s.counterAttackRivalId] = s.tick + 72_000;
+      s.counterAttackRivalId = '';
+    }
     s.wave = Math.max(1, s.wave - BALANCE.defeatRewind);
     const b = biomeForWave(s.wave);
     if (b.id !== (this.cfg.biomeId ?? s.biomeId)) {
@@ -866,7 +899,8 @@ export class Simulation {
       const evo = resolveEvo(ant);
       if ((ant.stunT ?? 0) > 0 || (ant.swallowedT ?? 0) > 0) continue;
 
-      let rate = def.rate * mods.attackRate * frenzy * (evo.rateMult ?? 1);
+      const mut = computeMutatorEffects(s.abyssMutators);
+      let rate = def.rate * mods.attackRate * frenzy * (evo.rateMult ?? 1) * mut.antRateMult;
       if (isSwampPuddle(this.cfg.biomeId, ant.x, ant.y)) rate *= 0.85;
       if (ant.def === 'weaver' && s.enemies.some((e) => this.cfg.enemyDefs[e.def]?.traits?.includes('disrupt_weaver') && Math.hypot(e.x - ant.x, e.y - ant.y) <= 3)) {
         rate *= 0.7;
@@ -1090,7 +1124,8 @@ export class Simulation {
     if (type === 'fire' && ed.traits?.includes('fire_immune')) return;
     let m = 1;
     if (type === 'physical') {
-      const armor = Math.max(0, (e.shellT && e.shellT > 0 ? 0.9 : ed.armor) - (e.armorShred ?? 0));
+      const mut = computeMutatorEffects(this.state.abyssMutators);
+      const armor = Math.min(0.95, Math.max(0, (e.shellT && e.shellT > 0 ? 0.9 : ed.armor) + mut.enemyArmorAdd - (e.armorShred ?? 0)));
       m = mitigation(armor);
     } else if (type === 'acid') {
       m = mitigation(ed.acidRes);
@@ -1150,8 +1185,10 @@ export class Simulation {
           }
         }
       }
-      if (ed.traits?.includes('regen') && e.hp.gt(0) && e.hp.lt(e.maxHp)) {
-        e.hp = Decimal.min(e.maxHp, e.hp.add(e.maxHp.mul(0.03 * this.dt)));
+      const mutRegen = computeMutatorEffects(s.abyssMutators).enemyRegenPerSec;
+      const regenRate = (ed.traits?.includes('regen') ? 0.03 : 0) + mutRegen;
+      if (regenRate > 0 && e.hp.gt(0) && e.hp.lt(e.maxHp)) {
+        e.hp = Decimal.min(e.maxHp, e.hp.add(e.maxHp.mul(regenRate * this.dt)));
       }
       if (e.dotDps && e.dotT > 0) {
         e.hp = e.hp.sub(e.dotDps.mul(this.dt));
@@ -1251,6 +1288,10 @@ export class Simulation {
     }
 
     if (s.waveActive && s.spawnQueue.length === 0 && s.enemies.length === 0) {
+      if (s.counterAttackRivalId) {
+        s.gems += 15;
+        s.counterAttackRivalId = '';
+      }
       if (s.queenHp > 0 && s.queenHp <= 5) s.stats.closeCallWins++;
       recordMissionProgress(s, 'waves', 1);
       this.emit({ t: 'waveCleared', wave: s.wave });

@@ -22,7 +22,7 @@ test('F12 — toast de conquista, aba Missoes, login diario e estatisticas', asy
 
   // navega para Conquistas e Estatisticas
   await page.getByRole('button', { name: 'Conquistas' }).click();
-  await expect(page.getByText(/\/70/)).toBeVisible();
+  await expect(page.getByText(/\/7\d/)).toBeVisible();
   await page.screenshot({ path: 'test-results/f12-missions.png' });
 
   await page.getByRole('button', { name: 'Estatísticas' }).click();

@@ -39,7 +39,7 @@ export const BiomeSchema = z.object({
   id: z.string(),
   size: z.number().int().positive(),
   waves: z.tuple([z.number().int(), z.number().int()]),
-  mechanic: z.enum(['none', 'fog', 'heat', 'puddles', 'stomp']).optional(),
+  mechanic: z.enum(['none', 'fog', 'heat', 'puddles', 'stomp', 'rain', 'abyss']).optional(),
   palette: z.object({
     tileA: z.number().int(),
     tileB: z.number().int(),

@@ -36,6 +36,7 @@ export interface SerializedState {
   lastEvolutions?: Record<string, { b1?: 'A' | 'B'; b2?: '1' | '2' }>;
   territories?: string[];
   territoryStars?: Record<string, number>;
+  suspendedTerritories?: Record<string, number>;
   trophies?: string[];
   equippedTrophies?: string[];
   hordeRoster?: Record<string, number>;
@@ -131,6 +132,7 @@ export function serializeState(state: GameState, nowMs: number): string {
     lastEvolutions: { ...state.lastEvolutions },
     territories: [...state.territories],
     territoryStars: { ...state.territoryStars },
+    suspendedTerritories: { ...state.suspendedTerritories },
     trophies: [...state.trophies],
     equippedTrophies: [...state.equippedTrophies],
     hordeRoster: { ...state.hordeRoster },
@@ -259,6 +261,7 @@ export function deserializeState(
     lastEvolutions: d.lastEvolutions ? { ...d.lastEvolutions } : {},
     territories: Array.isArray(d.territories) ? [...d.territories] : [],
     territoryStars: d.territoryStars ? { ...d.territoryStars } : {},
+    suspendedTerritories: d.suspendedTerritories ? { ...d.suspendedTerritories } : {},
     trophies: Array.isArray(d.trophies) ? [...d.trophies] : [],
     equippedTrophies: Array.isArray(d.equippedTrophies) ? [...d.equippedTrophies] : [],
     hordeRoster: d.hordeRoster ? { ...d.hordeRoster } : {},

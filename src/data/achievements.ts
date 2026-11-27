@@ -19,7 +19,7 @@ function tier(
 export const ACHIEVEMENTS: AchievementData[] = [
   // Combate (18)
   ...tier('kills', 'combat', 'kills', [[1, 10], [50, 10], [250, 15], [1000, 20], [5000, 35], [25000, 60]]),
-  ...tier('wave', 'combat', 'maxWave', [[5, 10], [10, 15], [25, 20], [50, 35], [100, 50], [150, 65], [200, 80], [250, 100]]),
+  ...tier('wave', 'combat', 'maxWave', [[5, 10], [10, 15], [25, 20], [50, 35], [100, 50], [150, 65], [200, 80], [250, 100], [300, 100], [350, 100]]),
   ...tier('boss', 'combat', 'bossesKilled', [[1, 15], [5, 25], [20, 40], [50, 75]]),
 
   // Economia (12)
@@ -36,7 +36,7 @@ export const ACHIEVEMENTS: AchievementData[] = [
 
   // Guerra (10)
   ...tier('warwin', 'war', 'warWins', [[1, 20], [5, 30], [15, 50], [30, 75]]),
-  ...tier('terr', 'war', 'territories', [[1, 20], [5, 35], [10, 50], [20, 75], [25, 100]]),
+  ...tier('terr', 'war', 'territories', [[1, 20], [5, 35], [10, 50], [20, 75], [25, 100], [30, 100]]),
   ...tier('trophy', 'war', 'trophies', [[3, 25]]),
 
   // Colecao (10)

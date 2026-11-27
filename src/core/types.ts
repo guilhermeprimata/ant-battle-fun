@@ -66,7 +66,7 @@ export interface WorldConfig {
   biomeId?: string;
   biomeStartWave?: number;
   biomeEndWave?: number;
-  mechanic?: 'none' | 'fog' | 'heat' | 'puddles' | 'stomp';
+  mechanic?: 'none' | 'fog' | 'heat' | 'puddles' | 'stomp' | 'rain' | 'abyss';
   /** trilhas (waypoints em coordenadas de tile) */
   paths: Pt[][];
   /** tiles construiveis "x,y" */
@@ -265,6 +265,9 @@ export interface GameState {
   gooZones: GooZone[];
   crumbs: Crumb[];
   biomeId: string;
+  abyssMutators: string[];
+  counterAttackRivalId: string;
+  suspendedTerritories: Record<string, number>;
   frenzyT: number;
   stompWarn?: { x: number; y: number; t: number };
   stompCd: number;

@@ -33,6 +33,8 @@ export const SKINS: SkinData[] = [
   { id: 'theme_spaceship', kind: 'theme', target: 'mound', rarity: 'epic', price: 450, color: 0x4cc9f0, accessory: 'spaceship' },
   { id: 'theme_bakery', kind: 'theme', target: 'mound', rarity: 'rare', price: 250, color: 0xffafcc, accessory: 'bakery' },
   { id: 'theme_pirate', kind: 'theme', target: 'mound', rarity: 'rare', price: 250, color: 0x6f4e37, accessory: 'pirate' },
+  { id: 'theme_jungle', kind: 'theme', target: 'mound', rarity: 'epic', price: 450, color: 0x2d6a4f, accessory: 'jungle' },
+  { id: 'theme_crystal', kind: 'theme', target: 'mound', rarity: 'epic', price: 450, color: 0x9d4edd, accessory: 'crystal' },
   // 2 efeitos de projetil
   { id: 'proj_rainbow', kind: 'proj', target: 'proj', rarity: 'rare', price: 250, color: 0xff6b6b, accessory: 'rainbow' },
   { id: 'proj_confetti', kind: 'proj', target: 'proj', rarity: 'common', price: 120, color: 0xffd23f, accessory: 'confetti' },

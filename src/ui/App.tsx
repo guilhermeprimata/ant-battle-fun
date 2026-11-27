@@ -201,6 +201,16 @@ export function App() {
             <span class="abf-pill">
               {t(`biome.${s.biomeId}`)} · {t('hud.wave', { n: s.wave })}
             </span>
+            {s.abyssMutators.length > 0 && (
+              <span class="abf-pill" style={{ borderColor: '#d08aff', color: '#f3d9ff' }}>
+                🌀 {s.abyssMutators.map((m) => t(`mutator.${m}`)).join(' · ')}
+              </span>
+            )}
+            {s.counterAttackRivalId && (
+              <span class="abf-pill" style={{ borderColor: '#ff5252', color: '#ffb3b3' }}>
+                ⚔️ {t('war.counterAttack')}
+              </span>
+            )}
             {s.activeEventId && EVENT_MAP[s.activeEventId] && (
               <Button
                 size="sm"

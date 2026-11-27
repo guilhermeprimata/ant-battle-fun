@@ -1,11 +1,11 @@
 import type { RivalData } from './schemas';
 
-const BIOME_IDS = ['garden', 'forest', 'desert', 'swamp', 'city'] as const;
+const BIOME_IDS = ['garden', 'forest', 'desert', 'swamp', 'city', 'jungle'] as const;
 const STATS = ['phys', 'acid', 'fire', 'food', 'hp', 'rate'] as const;
 const COLORS = [0xd64545, 0x3b8c52, 0xd48b28, 0x7b4bb3, 0x3b6ea5];
-const DEF_POOL = ['soldier', 'spitter', 'cutter', 'bomber', 'weaver', 'bullet'];
+const DEF_POOL = ['soldier', 'spitter', 'cutter', 'bomber', 'weaver', 'bullet', 'fireant', 'bighead'];
 
-/** 25 formigueiros rivais (5 por bioma, GDD 5.1). */
+/** 30 formigueiros rivais (5 por bioma 1-6, GDD 5.1). */
 export const RIVALS: RivalData[] = BIOME_IDS.flatMap((biomeId, bIdx) =>
   [1, 2, 3, 4, 5].map((k) => {
     const idx = bIdx * 5 + k;

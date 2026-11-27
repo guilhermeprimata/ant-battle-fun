@@ -59,9 +59,10 @@ export function computeModifiers(state: GameState): Modifiers {
   // Feromon nao gasto: +1% dano e +1% comida por Feromon
   const pheroBonus = D(1).add(state.pheromone.mul(0.01));
 
-  // Territorios conquistados: +3% comida idle por territorio + 1% por estrela (+pesquisa war_territory)
-  const totalStars = Object.values(state.territoryStars).reduce((a, b) => a + b, 0);
-  const territoryFood = 1 + (state.territories.length * 0.03 + totalStars * 0.01) * (1 + 0.1 * r('war_territory'));
+  // Territorios conquistados (exclui suspensos por contra-ataque): +3% comida idle + 1% por estrela
+  const activeTerrs = state.territories.filter((id) => (state.suspendedTerritories[id] ?? 0) <= state.tick);
+  const totalStars = activeTerrs.reduce((sum, id) => sum + (state.territoryStars[id] ?? 0), 0);
+  const territoryFood = 1 + (activeTerrs.length * 0.03 + totalStars * 0.01) * (1 + 0.1 * r('war_territory'));
 
   // Trofeus equipados
   let tPhys = 0;

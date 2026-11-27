@@ -21,7 +21,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F13 | Áudio procedural | F12 | DONE | 2026-11-27 00:06 | 2026-11-27 00:08 |
 | F14 | i18n completo (5 idiomas) → **v1.0** | F13 | DONE | 2026-11-27 00:08 | 2026-11-27 00:14 |
 | F15 | Eventos sazonais | F14 | DONE | 2026-11-27 00:14 | 2026-11-27 00:18 |
-| F16 | Conteúdo máximo | F15 | TODO |  |  |
+| F16 | Conteúdo máximo | F15 | DONE | 2026-11-27 00:18 | 2026-11-27 00:26 |
 | F17 | Tutorial / FTUE | F16 | TODO |  |  |
 | F18 | Balanceamento por simulação | F17 | TODO |  |  |
 | F19 | Polimento, acessibilidade e performance | F18 | TODO |  |  |
@@ -110,3 +110,9 @@ Iniciando eventos sazonais (calendario, Computus, Lunar 2026-2035, trilha, loja 
 
 ### F15 - 2026-11-27 00:18 - DONE
 6 eventos sazonais (Lunar 2026-2035, Pascoa Computus, Junina, Verao, Halloween, Natal virada de ano), moeda com conversao 10:1 apos 7d, trilha 10 marcos, loja, chefe a cada 25 ondas e reskin ?event=. 62 unit + 12 e2e OK.
+
+### F16 - 2026-11-27 00:18 - IN_PROGRESS
+Iniciando conteudo maximo (formigas 9-12, Selva, Abismo Infinito com mutadores, 5 rivais Selva, contra-ataques, skins e conquistas).
+
+### F16 - 2026-11-27 00:26 - DONE
+Formigas 9-12 com evolucoes, Bioma Selva (251-300 + Imperatriz + 5 rivais), Abismo Infinito (301+ com 6 mutadores), contra-ataques de rivais, 84 skins e i18n completo (494 chaves). 65 unit + 13 e2e OK.
