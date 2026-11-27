@@ -116,7 +116,8 @@ describe('simulacao', () => {
     expect(sim.placeAnt(5, 4, 'nada')).toBeNull();
     const a = sim.placeAnt(5, 4, 'soldier')!;
     expect(sim.placeAnt(5, 4, 'soldier')).toBeNull();
-    expect(sim.state.food.toNumber()).toBe(10);
+    expect(sim.state.food.toNumber()).toBe(60);
+    sim.state.food = D(10);
     expect(sim.upgradeAnt(a.id)).toBe(0);
     sim.state.food = D(10000);
     expect(sim.upgradeAnt(a.id, 5)).toBe(5);

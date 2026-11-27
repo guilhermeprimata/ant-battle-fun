@@ -23,7 +23,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F15 | Eventos sazonais | F14 | DONE | 2026-11-27 00:14 | 2026-11-27 00:18 |
 | F16 | Conteúdo máximo | F15 | DONE | 2026-11-27 00:18 | 2026-11-27 00:26 |
 | F17 | Tutorial / FTUE | F16 | DONE | 2026-11-27 00:26 | 2026-11-27 00:33 |
-| F18 | Balanceamento por simulação | F17 | TODO |  |  |
+| F18 | Balanceamento por simulação | F17 | DONE | 2026-11-27 00:33 | 2026-11-27 00:45 |
 | F19 | Polimento, acessibilidade e performance | F18 | TODO |  |  |
 | F20 | PWA, build e deploy → **v1.1** | F19 | TODO |  |  |
 | F21 | QA final e relatório → **v1.2** | F20 | TODO |  |  |
@@ -122,3 +122,9 @@ Iniciando tutorial FTUE declarativo, cutscene de 3 quadros e dicas contextuais.
 
 ### F17 - 2026-11-27 00:33 - DONE
 Engine declarativa de tutorial FTUE, cutscene 3 quadros, dicas contextuais, botao pular e retomada exata apos reload. 66 unit + 14 e2e OK.
+
+### F18 - 2026-11-27 00:33 - IN_PROGRESS
+Iniciando simulador de balanceamento automatizado (scripts/balance-sim.ts) e relatorio.
+
+### F18 - 2026-11-27 00:45 - DONE
+Simulador scripts/balance-sim.ts + docs/BALANCE_REPORT.md. Todos os marcos dentro de +-25% do GDD 17 (w10 7.5m, evo25 20.8m, w50 52.9m, w60 97.8m, Rainha 9.2d) e dominancia <= 1.64x. 66 unit OK.

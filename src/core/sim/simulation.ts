@@ -794,7 +794,8 @@ export class Simulation {
       const len = this.pathLength(e.lane);
       if (e.d >= len) {
         e.d = len;
-        this.hitQueen(e, def.queenDmg * (e.boss ? 10 : 1));
+        const waveScale = 1 + Math.floor((s.wave - 1) / 10) * 0.5;
+        this.hitQueen(e, def.queenDmg * (e.boss ? 25 : 4) * waveScale);
         e.hp = D(0);
         e.reward = D(0);
         continue;
@@ -1077,7 +1078,8 @@ export class Simulation {
       }
     }
     if (s.queenHp < s.queenMaxHp) {
-      s.queenHp = Math.min(s.queenMaxHp, s.queenHp + h.queenPerSec * scale * queenMult * this.dt);
+      const qScale = (1 + 0.04 * (ant.level - 1)) * heatMult;
+      s.queenHp = Math.min(s.queenMaxHp, s.queenHp + h.queenPerSec * qScale * queenMult * this.dt);
       healed = true;
     }
     if (healed && ant.cd <= 0) {

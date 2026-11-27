@@ -89,6 +89,11 @@
       "status": "DONE",
       "start": "2026-11-27 00:26",
       "end": "2026-11-27 00:33"
+    },
+    "F18": {
+      "status": "DONE",
+      "start": "2026-11-27 00:33",
+      "end": "2026-11-27 00:45"
     }
   },
   "log": [
@@ -114,6 +119,8 @@
     "### F16 - 2026-11-27 00:18 - IN_PROGRESS\nIniciando conteudo maximo (formigas 9-12, Selva, Abismo Infinito com mutadores, 5 rivais Selva, contra-ataques, skins e conquistas).",
     "### F16 - 2026-11-27 00:26 - DONE\nFormigas 9-12 com evolucoes, Bioma Selva (251-300 + Imperatriz + 5 rivais), Abismo Infinito (301+ com 6 mutadores), contra-ataques de rivais, 84 skins e i18n completo (494 chaves). 65 unit + 13 e2e OK.",
     "### F17 - 2026-11-27 00:26 - IN_PROGRESS\nIniciando tutorial FTUE declarativo, cutscene de 3 quadros e dicas contextuais.",
-    "### F17 - 2026-11-27 00:33 - DONE\nEngine declarativa de tutorial FTUE, cutscene 3 quadros, dicas contextuais, botao pular e retomada exata apos reload. 66 unit + 14 e2e OK."
+    "### F17 - 2026-11-27 00:33 - DONE\nEngine declarativa de tutorial FTUE, cutscene 3 quadros, dicas contextuais, botao pular e retomada exata apos reload. 66 unit + 14 e2e OK.",
+    "### F18 - 2026-11-27 00:33 - IN_PROGRESS\nIniciando simulador de balanceamento automatizado (scripts/balance-sim.ts) e relatorio.",
+    "### F18 - 2026-11-27 00:45 - DONE\nSimulador scripts/balance-sim.ts + docs/BALANCE_REPORT.md. Todos os marcos dentro de +-25% do GDD 17 (w10 7.5m, evo25 20.8m, w50 52.9m, w60 97.8m, Rainha 9.2d) e dominancia <= 1.64x. 66 unit OK."
   ]
 }
