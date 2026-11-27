@@ -1,10 +1,225 @@
 import Phaser from 'phaser';
+import { D } from '../core/math/decimal';
+import { Simulation } from '../core/sim/simulation';
+import { createInitialState } from '../core/state/state';
+import type { Enemy } from '../core/types';
+import { buildWorld, getBiome, pathTiles } from '../data/world';
+import { Rng } from '../core/math/rng';
+import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
+import { WorldView } from './WorldView';
+import { TILE_H, TILE_THICK, depthOf, pickTile, toScreen } from './iso';
+import type { AbfDebug } from '../debug';
+
+type AbfWin = { __abf: { debug: AbfDebug } };
 
 export class DefenseScene extends Phaser.Scene {
+  sim!: Simulation;
+  private view!: WorldView;
+  private acc = 0;
+  private hover!: Phaser.GameObjects.Graphics;
+  private stress = false;
+  private lastTap = 0;
+  private dragMoved = false;
+  private pinchDist = 0;
+  private fpsSamples: number[] = [];
+
   constructor() {
     super('Defense');
   }
+
   create(): void {
-    this.cameras.main.setBackgroundColor('#2f5d22');
+    const params = new URLSearchParams(window.location.search);
+    this.stress = params.has('stress');
+    const biome = getBiome('garden');
+    const world = buildWorld('garden');
+    TextureFactory.generate(this, biome);
+    this.cameras.main.setBackgroundColor(biome.palette.bg);
+
+    this.sim = new Simulation(world, createInitialState(1));
+    if (params.get('demo') !== '0') this.setupDemo();
+
+    this.drawMap(biome.size);
+    this.view = new WorldView(this, this.sim);
+    this.hover = this.add.graphics().setDepth(1e6);
+
+    this.setupCamera(biome.size);
+    this.setupInput(biome.size);
+
+    (window as unknown as AbfWin).__abf.debug = {
+      sim: this.sim,
+      fps: 0,
+      avgFps: 0,
+      stressCount: () => this.sim.state.enemies.length,
+    };
+  }
+
+  private setupDemo(): void {
+    const s = this.sim.state;
+    s.food = D(5000);
+    s.larvaeMax = 20;
+    const picks: [string, string][] = [
+      ['4,4', 'soldier'],
+      ['6,4', 'spitter'],
+      ['4,6', 'cutter'],
+      ['6,9', 'bomber'],
+      ['3,5', 'healer'],
+      ['9,9', 'spitter'],
+      ['10,6', 'soldier'],
+    ];
+    for (const [k, id] of picks) {
+      const [x, y] = k.split(',').map(Number) as [number, number];
+      this.sim.placeAnt(x, y, id);
+    }
+    s.waveGap = 0.5;
+  }
+
+  private drawMap(size: number): void {
+    const biome = getBiome('garden');
+    const path = pathTiles(biome.paths);
+    const build = new Set(this.sim.cfg.buildable);
+    const rng = new Rng(77);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const k = `${x},${y}`;
+        const key = path.has(k) ? 'tile:path' : build.has(k) ? 'tile:build' : `tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
+        const p = toScreen(x, y);
+        this.add.image(p.x, p.y, key).setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK)).setDepth(-1e6 + p.y);
+        const nearQueen = Math.abs(x - biome.queen.x) + Math.abs(y - biome.queen.y) < 3;
+        if (!path.has(k) && !build.has(k) && !nearQueen && rng.next() < 0.14) {
+          this.add.image(p.x + (rng.next() - 0.5) * 16, p.y + 2, `deco:${rng.pick(DECO_KINDS)}`).setOrigin(0.5, 0.95).setDepth(depthOf(p.y, 2));
+        }
+      }
+    }
+  }
+
+  private setupCamera(size: number): void {
+    const cam = this.cameras.main;
+    const c = toScreen((size - 1) / 2, (size - 1) / 2);
+    cam.centerOn(c.x, c.y + 10);
+    const fit = (w: number, h: number): number => Phaser.Math.Clamp(Math.min(w / 1100, h / 640), 0.6, 2);
+    cam.setZoom(fit(cam.width, cam.height));
+    this.scale.on('resize', () => cam.setZoom(fit(this.scale.width, this.scale.height)));
+  }
+
+  private setupInput(size: number): void {
+    const cam = this.cameras.main;
+    this.input.addPointer(1);
+    this.input.mouse?.disableContextMenu();
+
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.9 : 1.1), 0.6, 2));
+    });
+
+    this.input.on('pointerdown', () => {
+      this.dragMoved = false;
+    });
+
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const p1 = this.input.pointer1;
+      const p2 = this.input.pointer2;
+      if (p1.isDown && p2.isDown) {
+        const d = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
+        if (this.pinchDist > 0) cam.setZoom(Phaser.Math.Clamp(cam.zoom * (d / this.pinchDist), 0.6, 2));
+        this.pinchDist = d;
+        this.dragMoved = true;
+        return;
+      }
+      this.pinchDist = 0;
+      if (p.isDown) {
+        const dx = p.x - p.prevPosition.x;
+        const dy = p.y - p.prevPosition.y;
+        if (Math.abs(p.x - p.downX) + Math.abs(p.y - p.downY) > 6) this.dragMoved = true;
+        if (this.dragMoved) {
+          cam.scrollX -= dx / cam.zoom;
+          cam.scrollY -= dy / cam.zoom;
+        }
+      }
+      const w = cam.getWorldPoint(p.x, p.y);
+      this.drawHover(pickTile(w.x, w.y + TILE_H / 2 - 6, size));
+    });
+
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      this.pinchDist = 0;
+      if (this.dragMoved) return;
+      const now = this.time.now;
+      if (now - this.lastTap < 300) {
+        const q = toScreen(this.sim.cfg.queen.x, this.sim.cfg.queen.y);
+        cam.pan(q.x, q.y, 300, 'Sine.easeInOut');
+      }
+      this.lastTap = now;
+      const w = cam.getWorldPoint(p.x, p.y);
+      const t = pickTile(w.x, w.y + TILE_H / 2 - 6, size);
+      if (t) this.events.emit('tileTapped', t);
+    });
+  }
+
+  private drawHover(t: { x: number; y: number } | null): void {
+    this.hover.clear();
+    if (!t) return;
+    const p = toScreen(t.x, t.y);
+    const buildable = this.sim.cfg.buildable.includes(`${t.x},${t.y}`);
+    this.hover.lineStyle(2.5, buildable ? 0xffffff : 0xff6a6a, 0.9);
+    this.hover.strokePoints(
+      [
+        new Phaser.Math.Vector2(p.x, p.y - 16),
+        new Phaser.Math.Vector2(p.x + 32, p.y),
+        new Phaser.Math.Vector2(p.x, p.y + 16),
+        new Phaser.Math.Vector2(p.x - 32, p.y),
+      ],
+      true,
+    );
+  }
+
+  private topUpStress(): void {
+    const sim = this.sim;
+    const s = sim.state;
+    s.queenHp = 1e9;
+    s.queenMaxHp = 1e9;
+    s.waveActive = true;
+    s.spawnQueue = [];
+    const ids = Object.keys(sim.cfg.enemyDefs).filter((k) => !sim.cfg.enemyDefs[k]!.traits?.includes('boss'));
+    while (s.enemies.length < 300) {
+      const def = ids[s.nextId % ids.length]!;
+      const lane = s.nextId % sim.cfg.paths.length;
+      const d = Math.random() * 3;
+      const p = sim.posOnPath(lane, d);
+      const e: Enemy = {
+        id: s.nextId++,
+        def,
+        lane,
+        hp: D(1e12),
+        maxHp: D(1e12),
+        reward: D(0),
+        boss: false,
+        d,
+        x: p.x,
+        y: p.y,
+        slowF: 1,
+        slowT: 0,
+        stunT: 0,
+        dotDps: null,
+        dotT: 0,
+        blockedBy: 0,
+      };
+      s.enemies.push(e);
+    }
+  }
+
+  update(time: number, delta: number): void {
+    this.acc = Math.min(this.acc + delta, 250);
+    while (this.acc >= this.sim.dt * 1000) {
+      this.acc -= this.sim.dt * 1000;
+      if (this.stress) this.topUpStress();
+      this.sim.step();
+    }
+    this.view.update(time, delta);
+    const fps = this.game.loop.actualFps;
+    const abf = (window as unknown as AbfWin).__abf.debug;
+    abf.fps = fps;
+    if (time > 2000) {
+      this.fpsSamples.push(fps);
+      if (this.fpsSamples.length > 300) this.fpsSamples.shift();
+      abf.avgFps = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+    }
   }
 }

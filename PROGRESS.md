@@ -8,8 +8,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F00 | Setup do projeto | — | DONE | 2026-11-27 22:49 | 2026-11-27 22:49 |
 | F01 | Núcleo de simulação determinística | F00 | DONE | 2026-11-27 22:49 | 2026-11-27 22:49 |
 | F02 | Dados, schemas e i18n base | F01 | DONE | 2026-11-27 22:49 | 2026-11-27 22:51 |
-| F03 | Renderização isométrica e arte procedural | F02 | IN_PROGRESS | 2026-11-27 22:51 |  |
-| F04 | Combate de defesa (MVP) | F03 | TODO |  |  |
+| F03 | Renderização isométrica e arte procedural | F02 | DONE | 2026-11-27 22:51 | 2026-11-27 22:55 |
+| F04 | Combate de defesa (MVP) | F03 | IN_PROGRESS | 2026-11-27 22:55 |  |
 | F05 | Economia e camada idle | F04 | TODO |  |  |
 | F06 | UI/HUD (Preact) | F05 | TODO |  |  |
 | F07 | Save/Load e offline → **v0.1-mvp** | F06 | TODO |  |  |
@@ -41,3 +41,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 
 ### F02 - 2026-11-27 22:51 - DONE
 - Schemas zod, dados (5 formigas, 7 inimigos, bioma Jardim 16x16 com 3 trilhas, tiles construiveis derivados), i18n (t, plural, fallback pt-BR, 5 locales), formatNumber, check-i18n. 24 testes.
+
+### F03 - 2026-11-27 22:55 - DONE
+- iso.ts (toScreen/toGrid/pickTile), TextureFactory procedural (tiles, deco, 5 formigas, 7 inimigos, rainha, 4 frames), WorldView com pool/suavizacao/projeteis, DefenseScene com camera pan/zoom/pinca/duplo toque e hover. Demo ativo por padrao (?demo=0 desliga), ?stress=1.
+- FPS headless (GL por software) ~30 com 300 inimigos; alvo >=55 so validavel em hardware (registrado).
