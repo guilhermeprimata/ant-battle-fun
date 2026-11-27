@@ -190,6 +190,13 @@ export interface GameState {
   research: Record<string, number>;
   lastEvolutions: Record<string, { b1?: 'A' | 'B'; b2?: '1' | '2' }>;
   territories: string[];
+  territoryStars: Record<string, number>;
+  trophies: string[];
+  equippedTrophies: string[];
+  hordeRoster: Record<string, number>;
+  hordePresets: Record<string, number>[];
+  rematchDay: string;
+  rematchCounts: Record<string, number>;
   gems: number;
   larvae: number;
   larvaeMax: number;
@@ -245,4 +252,5 @@ export type SimEvent =
   | { t: 'crumbCollected'; id: number; value: Decimal }
   | { t: 'chamberUpgraded'; id: ChamberId; level: number }
   | { t: 'swarmed'; gained: Decimal; swarms: number }
-  | { t: 'researchBought'; id: string; level: number };
+  | { t: 'researchBought'; id: string; level: number }
+  | { t: 'warWon'; rivalId: string; stars: number; firstWin: boolean; gems: number };

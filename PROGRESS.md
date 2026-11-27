@@ -15,8 +15,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F07 | Save/Load e offline → **v0.1-mvp** | F06 | DONE | 2026-11-27 23:14 | 2026-11-27 23:17 |
 | F08 | Conteúdo V1 de defesa | F07 | DONE | 2026-11-27 23:17 | 2026-11-27 23:39 |
 | F09 | Enxamear e Árvore de Pesquisa | F08 | DONE | 2026-11-27 23:39 | 2026-11-27 23:45 |
-| F10 | Guerra de Hordas | F09 | IN_PROGRESS | 2026-11-27 23:45 |  |
-| F11 | Rainhas, Gemas, Loja e Skins | F10 | TODO |  |  |
+| F10 | Guerra de Hordas | F09 | DONE | 2026-11-27 23:45 | 2026-11-27 23:51 |
+| F11 | Rainhas, Gemas, Loja e Skins | F10 | IN_PROGRESS | 2026-11-27 23:51 |  |
 | F12 | Missões, Conquistas e Estatísticas | F11 | TODO |  |  |
 | F13 | Áudio procedural | F12 | TODO |  |  |
 | F14 | i18n completo (5 idiomas) → **v1.0** | F13 | TODO |  |  |
@@ -77,3 +77,9 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 - Prestígio Enxamear (ganho incremental de Ferômon, bônus passivo +1%/Ferômon não gasto, confirmação e animação Revoada Nupcial).
 - Árvore de Pesquisa completa: 48 nós em 4 ramos (Militar, Economia, Colônia, Guerra) com grafo SVG, pré-requisitos e todos os efeitos ligados a modifiers/sim/offline (Teto Nv200, Memória da Colônia, Velocidade x3, Auto-Evoluir, Patrulha Noturna, Despensa +2h).
 - 48 testes unitários + 7 e2e verdes.
+
+### F10 - 2026-11-27 23:51 - DONE
+- Guerra de Hordas completa: 25 formigueiros rivais (5 por bioma), montagem de horda com Quartel/presets/Horda Recomendada.
+- Batalha deterministica em 3 faixas no core (WarBattle) + cena WarScene isometrica horizontal, 3 levas, 3 habilidades da Rainha (Chuva de Acido, Frenesi, Feromonio de Recuo), timer 90s e estrelas (1-3).
+- Recompensas: territorios (+3% idle + 1%/estrela), trofeus equipaveis (3+1 slots ligados a modifiers), Gemas (+25/+15), revanche diaria.
+- 50 testes unitarios + 8 e2e verdes.

@@ -1,7 +1,7 @@
 import type { Simulation } from './core/sim/simulation';
 import type { Pt } from './core/types';
 
-export type ActiveView = 'defense' | 'colony';
+export type ActiveView = 'defense' | 'colony' | 'war';
 
 /** Ganchos de debug expostos em window.__abf.debug (testes e dev menu). */
 export interface AbfDebug {
@@ -14,4 +14,5 @@ export interface AbfDebug {
   setView?: (v: ActiveView) => void;
   saveNow?: () => void;
   jumpToWave?: (w: number) => void;
+  fastFinishWar?: () => void;
 }

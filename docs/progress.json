@@ -51,8 +51,13 @@
       "end": "2026-11-27 23:45"
     },
     "F10": {
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "start": "2026-11-27 23:45",
+      "end": "2026-11-27 23:51"
+    },
+    "F11": {
+      "status": "IN_PROGRESS",
+      "start": "2026-11-27 23:51",
       "end": ""
     }
   },
@@ -66,6 +71,7 @@
     "### F06 - 2026-11-27 23:14 - DONE\n- Design system leve (styles.css, Icon SVG, Button/Panel/ProgressBar/ResourceCounter/Modal/BottomSheet).\n- HUD com recursos animados, barra da Rainha, bioma/onda, velocidade/pausa e Chuva de Acido com anel radial.\n- Abas Defesa, Colonia (x1/x10), Formigas (roster), abas futuras bloqueadas e Configuracoes.\n- Layout responsivo desktop (sidebar) e mobile (bottom sheet). 35 unit + 4 e2e (desktop + mobile) verdes.",
     "### F07 - 2026-11-27 23:17 - DONE\n- Save/Load versionado (lz-string + base64 + checksum FNV-1a + backup + migracoes), autosave 10s/visibility/beforeunload, export/import/reset.\n- Progresso offline (idle + 50% EMA ondas, limite 8h+Despensa, protecao relogio negativo, larvas), modal Bem-vinda de volta e RewardProvider no-op.\n- 41 testes unitarios + 5 e2e verdes. Marco v0.1-mvp atingido.",
     "### F08 - 2026-11-27 23:39 - DONE\n- Formigas 6-8 (Tecela, Formiga-Bala, Correicao) e evolucoes Nv25/Nv50 para todas as 8 formigas + re-especializacao por 50 Gemas.\n- Biomas 2-5 (Floresta, Deserto, Pantano, Cidade) com mapas 16x16, paletas, mecanicas ambientais e 20 novos inimigos/chefes com tracos.\n- Habilidades Frenesi (w30) e Chamado da Colonia (w75), transicao automatica de bioma com banner e texturas por bioma em cache.\n- 45 testes unitarios + 6 e2e (screenshots dos 5 biomas) verdes.",
-    "### F09 - 2026-11-27 23:45 - DONE\n- Prestígio Enxamear (ganho incremental de Ferômon, bônus passivo +1%/Ferômon não gasto, confirmação e animação Revoada Nupcial).\n- Árvore de Pesquisa completa: 48 nós em 4 ramos (Militar, Economia, Colônia, Guerra) com grafo SVG, pré-requisitos e todos os efeitos ligados a modifiers/sim/offline (Teto Nv200, Memória da Colônia, Velocidade x3, Auto-Evoluir, Patrulha Noturna, Despensa +2h).\n- 48 testes unitários + 7 e2e verdes."
+    "### F09 - 2026-11-27 23:45 - DONE\n- Prestígio Enxamear (ganho incremental de Ferômon, bônus passivo +1%/Ferômon não gasto, confirmação e animação Revoada Nupcial).\n- Árvore de Pesquisa completa: 48 nós em 4 ramos (Militar, Economia, Colônia, Guerra) com grafo SVG, pré-requisitos e todos os efeitos ligados a modifiers/sim/offline (Teto Nv200, Memória da Colônia, Velocidade x3, Auto-Evoluir, Patrulha Noturna, Despensa +2h).\n- 48 testes unitários + 7 e2e verdes.",
+    "### F10 - 2026-11-27 23:51 - DONE\n- Guerra de Hordas completa: 25 formigueiros rivais (5 por bioma), montagem de horda com Quartel/presets/Horda Recomendada.\n- Batalha deterministica em 3 faixas no core (WarBattle) + cena WarScene isometrica horizontal, 3 levas, 3 habilidades da Rainha (Chuva de Acido, Frenesi, Feromonio de Recuo), timer 90s e estrelas (1-3).\n- Recompensas: territorios (+3% idle + 1%/estrela), trofeus equipaveis (3+1 slots ligados a modifiers), Gemas (+25/+15), revanche diaria.\n- 50 testes unitarios + 8 e2e verdes."
   ]
 }

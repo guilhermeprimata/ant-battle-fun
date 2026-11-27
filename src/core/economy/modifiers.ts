@@ -1,4 +1,5 @@
 import { BALANCE } from '../../data/balance';
+import { TROPHY_MAP } from '../../data/rivals';
 import { D, Decimal } from '../math/decimal';
 import { researchLevel } from '../research/research';
 import type { DmgType, GameState } from '../types';
@@ -54,10 +55,29 @@ export function computeModifiers(state: GameState): Modifiers {
   // Feromon nao gasto: +1% dano e +1% comida por Feromon
   const pheroBonus = D(1).add(state.pheromone.mul(0.01));
 
-  // Territorios conquistados: +3% comida idle por territorio (+pesquisa war_territory)
-  const territoryFood = 1 + state.territories.length * 0.03 * (1 + 0.1 * r('war_territory'));
+  // Territorios conquistados: +3% comida idle por territorio + 1% por estrela (+pesquisa war_territory)
+  const totalStars = Object.values(state.territoryStars).reduce((a, b) => a + b, 0);
+  const territoryFood = 1 + (state.territories.length * 0.03 + totalStars * 0.01) * (1 + 0.1 * r('war_territory'));
 
-  const foodResearch = (1 + 0.15 * r('eco_food')) * (1 + 0.1 * r('eco_inf_food'));
+  // Trofeus equipados
+  let tPhys = 0;
+  let tAcid = 0;
+  let tFire = 0;
+  let tFood = 0;
+  let tHp = 0;
+  let tRate = 0;
+  for (const tid of state.equippedTrophies) {
+    const tr = TROPHY_MAP[tid];
+    if (!tr) continue;
+    if (tr.stat === 'phys') tPhys += tr.bonus;
+    else if (tr.stat === 'acid') tAcid += tr.bonus;
+    else if (tr.stat === 'fire') tFire += tr.bonus;
+    else if (tr.stat === 'food') tFood += tr.bonus;
+    else if (tr.stat === 'hp') tHp += tr.bonus;
+    else if (tr.stat === 'rate') tRate += tr.bonus;
+  }
+
+  const foodResearch = (1 + 0.15 * r('eco_food')) * (1 + 0.1 * r('eco_inf_food')) * (1 + tFood);
   const foodGlobal = D(foodResearch).mul(pheroBonus);
 
   const workerProd = D(1 + 0.08 * ch.fungus)
@@ -68,8 +88,8 @@ export function computeModifiers(state: GameState): Modifiers {
   const damageGlobal = D(1 + 0.02 * ch.throne).mul(dmgResearch).mul(pheroBonus);
 
   const hpInf = 1 + 0.08 * r('col_inf_hp');
-  const queenHp = (1 + 0.1 * ch.throne) * (1 + 0.15 * r('col_queen_hp')) * hpInf;
-  const antHpMult = (1 + 0.1 * r('col_ant_hp')) * hpInf;
+  const queenHp = (1 + 0.1 * ch.throne) * (1 + 0.15 * r('col_queen_hp')) * hpInf * (1 + tHp);
+  const antHpMult = (1 + 0.1 * r('col_ant_hp')) * hpInf * (1 + tHp);
 
   const offlineCapSec = Math.min(
     BALANCE.maxOfflineCapSec,
@@ -80,16 +100,16 @@ export function computeModifiers(state: GameState): Modifiers {
     foodGlobal,
     workerProd,
     damageGlobal,
-    attackRate: 1 + 0.05 * r('mil_rate'),
+    attackRate: (1 + 0.05 * r('mil_rate')) * (1 + tRate),
     rangeMult: 1 + 0.05 * r('mil_range'),
     levelCap: BALANCE.levelCapBase + r('mil_cap') * 25,
     critChance: Math.min(0.75, 0.05 * r('mil_crit_chance')),
     critMult: 2 + 0.25 * r('mil_crit_dmg'),
     bossDmgMult: 1 + 0.15 * r('mil_boss'),
     typeDmg: {
-      physical: 1 + 0.12 * r('mil_phys'),
-      acid: 1 + 0.12 * r('mil_acid'),
-      fire: 1 + 0.12 * r('mil_fire'),
+      physical: (1 + 0.12 * r('mil_phys')) * (1 + tPhys),
+      acid: (1 + 0.12 * r('mil_acid')) * (1 + tAcid),
+      fire: (1 + 0.12 * r('mil_fire')) * (1 + tFire),
       poison: 1,
     },
     abilityMult: 1 + 0.2 * r('mil_ability'),

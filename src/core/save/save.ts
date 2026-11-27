@@ -35,6 +35,13 @@ export interface SerializedState {
   research?: Record<string, number>;
   lastEvolutions?: Record<string, { b1?: 'A' | 'B'; b2?: '1' | '2' }>;
   territories?: string[];
+  territoryStars?: Record<string, number>;
+  trophies?: string[];
+  equippedTrophies?: string[];
+  hordeRoster?: Record<string, number>;
+  hordePresets?: Record<string, number>[];
+  rematchDay?: string;
+  rematchCounts?: Record<string, number>;
   gems: number;
   larvae: number;
   larvaTimer: number;
@@ -87,6 +94,13 @@ export function serializeState(state: GameState, nowMs: number): string {
     research: { ...state.research },
     lastEvolutions: { ...state.lastEvolutions },
     territories: [...state.territories],
+    territoryStars: { ...state.territoryStars },
+    trophies: [...state.trophies],
+    equippedTrophies: [...state.equippedTrophies],
+    hordeRoster: { ...state.hordeRoster },
+    hordePresets: state.hordePresets.map((p) => ({ ...p })),
+    rematchDay: state.rematchDay,
+    rematchCounts: { ...state.rematchCounts },
     gems: state.gems,
     larvae: state.larvae,
     larvaTimer: state.larvaTimer,
@@ -181,6 +195,13 @@ export function deserializeState(
     research: d.research ? { ...d.research } : {},
     lastEvolutions: d.lastEvolutions ? { ...d.lastEvolutions } : {},
     territories: Array.isArray(d.territories) ? [...d.territories] : [],
+    territoryStars: d.territoryStars ? { ...d.territoryStars } : {},
+    trophies: Array.isArray(d.trophies) ? [...d.trophies] : [],
+    equippedTrophies: Array.isArray(d.equippedTrophies) ? [...d.equippedTrophies] : [],
+    hordeRoster: d.hordeRoster ? { ...d.hordeRoster } : {},
+    hordePresets: Array.isArray(d.hordePresets) && d.hordePresets.length >= 3 ? d.hordePresets.map((p) => ({ ...p })) : [{}, {}, {}],
+    rematchDay: typeof d.rematchDay === 'string' ? d.rematchDay : '',
+    rematchCounts: d.rematchCounts ? { ...d.rematchCounts } : {},
     gems: typeof d.gems === 'number' ? d.gems : 0,
     larvae: typeof d.larvae === 'number' ? d.larvae : base.larvae,
     larvaTimer: typeof d.larvaTimer === 'number' ? d.larvaTimer : 0,

@@ -16,6 +16,7 @@ import { ColonyPanel } from './panels/ColonyPanel';
 import { DefensePanel } from './panels/DefensePanel';
 import { ResearchPanel } from './panels/ResearchPanel';
 import { SettingsModal } from './panels/SettingsModal';
+import { WarPanel } from './panels/WarPanel';
 
 type TabId = 'defense' | 'colony' | 'ants' | 'war' | 'research' | 'queens' | 'shop' | 'missions';
 
@@ -27,7 +28,7 @@ function getSim(): Simulation | undefined {
   return (window as unknown as { __abf?: { debug?: { sim?: Simulation } } }).__abf?.debug?.sim;
 }
 
-const LOCKED_TABS: TabId[] = ['war', 'queens', 'shop', 'missions'];
+const LOCKED_TABS: TabId[] = ['queens', 'shop', 'missions'];
 
 function RadialRing({ pct }: { pct: number }) {
   const r = 10;
@@ -112,6 +113,8 @@ export function App() {
         <ColonyPanel sim={sim} onMutate={mutate} notation={notation} locale={loc} />
       ) : tab === 'ants' ? (
         <AntsPanel sim={sim} />
+      ) : tab === 'war' ? (
+        <WarPanel sim={sim} onMutate={mutate} notation={notation} locale={loc} />
       ) : tab === 'research' ? (
         <ResearchPanel
           sim={sim}
@@ -294,7 +297,7 @@ export function App() {
 
       {/* Abas inferiores */}
       <nav class="abf-tabbar" aria-label="Navegação">
-        {(['defense', 'colony', 'ants', 'research'] as TabId[]).map((id) => (
+        {(['defense', 'colony', 'ants', 'war', 'research'] as TabId[]).map((id) => (
           <button key={id} type="button" class={`abf-tab ${tab === id ? 'active' : ''}`} onClick={() => selectTab(id)}>
             <Icon name={id === 'colony' ? 'colony' : id === 'research' ? 'pheromone' : 'ant'} size={15} />
             {t(`tab.${id}`)}

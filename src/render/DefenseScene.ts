@@ -12,7 +12,9 @@ import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
 import { WorldView } from './WorldView';
 import { TILE_H, TILE_THICK, depthOf, pickTile, toGrid, toScreen } from './iso';
 import type { AbfDebug, ActiveView } from '../debug';
+import type { WarBattle } from '../core/war/war';
 import type { ColonyScene } from './ColonyScene';
+import type { WarScene } from './WarScene';
 
 type AbfWin = { __abf: { debug: AbfDebug } };
 
@@ -20,6 +22,7 @@ export const sceneBus = {
   onTileTap: (_t: Pt) => {},
   onTick: () => {},
   setView: (_v: ActiveView) => {},
+  setWarBattle: (_b: WarBattle | null, _onFinish?: () => void) => {},
   onOfflineReport: (_r: OfflineReport) => {},
   onBiomeBanner: (_biomeId: string) => {},
   pendingOffline: null as OfflineReport | null,
@@ -89,12 +92,23 @@ export class DefenseScene extends Phaser.Scene {
     const colony = this.scene.get('Colony') as ColonyScene;
     colony.setSimulation(this.sim);
 
+    this.scene.launch('War');
+    const war = this.scene.get('War') as WarScene;
+    let activeWar: WarBattle | null = null;
+    let activeWarFinish: (() => void) | undefined;
+    sceneBus.setWarBattle = (b, onFinish) => {
+      activeWar = b;
+      activeWarFinish = onFinish;
+      war.setBattle(b, onFinish);
+    };
+
     const setView = (v: ActiveView): void => {
-      const isColony = v === 'colony';
-      this.cameras.main.setVisible(!isColony);
-      this.input.enabled = !isColony;
-      colony.cameras.main.setVisible(isColony);
-      if (isColony) this.scene.bringToTop('Colony');
+      this.cameras.main.setVisible(v === 'defense');
+      this.input.enabled = v === 'defense';
+      colony.cameras.main.setVisible(v === 'colony');
+      war.cameras.main.setVisible(v === 'war');
+      if (v === 'colony') this.scene.bringToTop('Colony');
+      if (v === 'war') this.scene.bringToTop('War');
     };
     sceneBus.setView = setView;
 
@@ -127,6 +141,12 @@ export class DefenseScene extends Phaser.Scene {
       saveNow,
       jumpToWave: (w) => {
         this.sim.jumpToWave(w);
+        sceneBus.onTick();
+      },
+      fastFinishWar: () => {
+        if (!activeWar) return;
+        for (let i = 0; i < 2000 && !activeWar.finished; i++) activeWar.tick();
+        if (activeWar.finished) activeWarFinish?.();
         sceneBus.onTick();
       },
     };

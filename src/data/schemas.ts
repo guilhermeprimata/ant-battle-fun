@@ -75,8 +75,32 @@ export const ResearchNodeSchema = z.object({
   perLevel: z.number(),
 });
 
+export const RivalSchema = z.object({
+  id: z.string().min(1),
+  biomeId: z.string().min(1),
+  index: z.number().int().min(1).max(5),
+  unlockWave: z.number().int().positive(),
+  power: z.number().positive(),
+  hallHp: z.number().positive(),
+  portraitColor: z.number().int(),
+  defenses: z.array(
+    z.object({
+      lane: z.number().int().min(0).max(2),
+      x: z.number().min(2).max(9.5),
+      def: z.string().min(1),
+      level: z.number().int().positive(),
+    }),
+  ),
+  trophy: z.object({
+    id: z.string().min(1),
+    stat: z.enum(['phys', 'acid', 'fire', 'food', 'hp', 'rate']),
+    bonus: z.number().positive(),
+  }),
+});
+
 export type AntData = z.infer<typeof AntDefSchema>;
 export type EnemyData = z.infer<typeof EnemyDefSchema>;
 export type BiomeData = z.infer<typeof BiomeSchema>;
 export type ChamberData = z.infer<typeof ChamberDefSchema>;
 export type ResearchNodeData = z.infer<typeof ResearchNodeSchema>;
+export type RivalData = z.infer<typeof RivalSchema>;
