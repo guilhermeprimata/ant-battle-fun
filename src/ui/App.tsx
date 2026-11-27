@@ -54,6 +54,7 @@ export function App() {
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(() => sceneBus.pendingOffline);
+  const [biomeBanner, setBiomeBanner] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 900 : false));
 
   useEffect(() => {
@@ -70,6 +71,10 @@ export function App() {
     };
     sceneBus.onOfflineReport = (r) => {
       setOfflineReport(r);
+    };
+    sceneBus.onBiomeBanner = (bId) => {
+      setBiomeBanner(bId);
+      setTimeout(() => setBiomeBanner((cur) => (cur === bId ? null : cur)), 3200);
     };
     if (sceneBus.pendingOffline) {
       setOfflineReport(sceneBus.pendingOffline);
@@ -160,7 +165,7 @@ export function App() {
             </div>
 
             <span class="abf-pill">
-              {t('biome.garden')} · {t('hud.wave', { n: s.wave })}
+              {t(`biome.${s.biomeId}`)} · {t('hud.wave', { n: s.wave })}
             </span>
 
             <div class="abf-hud-controls">
@@ -196,6 +201,16 @@ export function App() {
                   {s.maxWave < BALANCE.acidRainUnlockWave ? t('hud.lockedWave', { n: BALANCE.acidRainUnlockWave }) : `${Math.floor(s.energy)}%`})
                 </span>
               </Button>
+              {s.maxWave >= BALANCE.frenzyUnlockWave && (
+                <Button size="sm" variant={sim.canCastFrenzy() ? 'accent' : 'default'} disabled={!sim.canCastFrenzy()} onClick={() => { sim.castFrenzy(); mutate(); }}>
+                  ⚡ {t('ability.frenzy')}{s.frenzyT > 0 ? ` (${Math.ceil(s.frenzyT)}s)` : ''}
+                </Button>
+              )}
+              {s.maxWave >= BALANCE.colonyCallUnlockWave && (
+                <Button size="sm" variant={sim.canCastColonyCall() ? 'accent' : 'default'} disabled={!sim.canCastColonyCall()} onClick={() => { sim.castColonyCall(); mutate(); }}>
+                  🐜 {t('ability.colonyCall')}
+                </Button>
+              )}
             </div>
           </>
         )}
@@ -203,6 +218,26 @@ export function App() {
 
       {/* Area central: barra lateral no desktop / bottom sheet no mobile */}
       <div class="abf-main-area">
+        {biomeBanner && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '14px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              background: 'rgba(20, 32, 14, 0.94)',
+              border: '2px solid var(--abf-gold)',
+              borderRadius: '12px',
+              padding: '10px 20px',
+              fontWeight: 800,
+              color: 'var(--abf-gold)',
+              boxShadow: 'var(--abf-shadow)',
+              zIndex: 30,
+            }}
+          >
+            {t('hud.biomeUnlocked', { name: t(`biome.${biomeBanner}`) })}
+          </div>
+        )}
         {!isMobile ? (
           <aside class="abf-sidebar" aria-label={t(`tab.${tab}`)}>
             {body}

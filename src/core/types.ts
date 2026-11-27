@@ -39,6 +39,7 @@ export interface AntDef {
   stun?: number;
   aoe?: number;
   heal?: { perSec: number; radius: number; queenPerSec: number };
+  summon?: { count: number; hp: number; damage: number; interval: number };
 }
 
 export interface EnemyDef {
@@ -62,6 +63,10 @@ export interface WavePoolEntry {
 }
 
 export interface WorldConfig {
+  biomeId?: string;
+  biomeStartWave?: number;
+  biomeEndWave?: number;
+  mechanic?: 'none' | 'fog' | 'heat' | 'puddles' | 'stomp';
   /** trilhas (waypoints em coordenadas de tile) */
   paths: Pt[][];
   /** tiles construiveis "x,y" */
@@ -100,6 +105,22 @@ export interface Enemy {
   blockedBy: number;
   /** temporizador de habilidade (chefes) */
   abilityT?: number;
+  /** escudo absorvivel antes do HP (ex.: escaravelho) */
+  shield?: number;
+  /** tempo restante escavado / inalvejavel */
+  burrowT?: number;
+  /** ciclo de escavacao */
+  burrowCycle?: number;
+  /** armadura de concha ativa (caramujo) */
+  shellT?: number;
+  /** ja reviveu (barata) */
+  revived?: boolean;
+  /** acertos sofridos (tatu-bola) */
+  hitsTaken?: number;
+  /** fase do robo aspirador (0, 1, 2) */
+  vacuumPhase?: number;
+  /** reducao de armadura acumulada (atiradora corrosiva) */
+  armorShred?: number;
 }
 
 export interface AntInst {
@@ -114,6 +135,27 @@ export interface AntInst {
   spent: Decimal;
   /** atordoamento (segundos) */
   stunT?: number;
+  /** ramo de evolucao Nv25 e Nv50 */
+  branch1?: 'A' | 'B';
+  branch2?: '1' | '2';
+  /** tempo restante engolida por Sapo-Boi */
+  swallowedT?: number;
+  swallowBossId?: number;
+  /** veneno em formiga */
+  poisonT?: number;
+}
+
+export interface Minion {
+  id: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  damage: number;
+  ttl: number;
+  cd: number;
+  explode?: boolean;
+  armor?: number;
 }
 
 export interface SpawnEntry {
@@ -162,8 +204,13 @@ export interface GameState {
   autoAdvance: boolean;
   enemies: Enemy[];
   ants: AntInst[];
+  minions: Minion[];
   gooZones: GooZone[];
   crumbs: Crumb[];
+  biomeId: string;
+  frenzyT: number;
+  stompWarn?: { x: number; y: number; t: number };
+  stompCd: number;
   nextId: number;
   speed: number;
   kills: number;
@@ -186,7 +233,9 @@ export type SimEvent =
   | { t: 'antSold'; id: number }
   | { t: 'antDied'; id: number }
   | { t: 'bossSpawned'; def: string }
-  | { t: 'ability'; kind: 'acidRain'; x: number; y: number; radius: number }
+  | { t: 'ability'; kind: 'acidRain' | 'frenzy' | 'colonyCall'; x: number; y: number; radius: number }
+  | { t: 'biomeChanged'; biomeId: string }
+  | { t: 'stompImpact'; x: number; y: number; radius: number }
   | { t: 'crumbDropped'; id: number; x: number; y: number; value: Decimal }
   | { t: 'crumbCollected'; id: number; value: Decimal }
   | { t: 'chamberUpgraded'; id: ChamberId; level: number };

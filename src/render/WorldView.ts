@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import type { Simulation } from '../core/sim/simulation';
-import { antHp } from '../core/math/formulas';
 import { formatNumber } from '../i18n/format';
 import { FRAMES } from './TextureFactory';
 import { toScreen } from './iso';
@@ -21,15 +20,18 @@ interface Ent {
 export class WorldView {
   private enemies = new Map<number, Ent>();
   private ants = new Map<number, Ent>();
+  private minions = new Map<number, Ent>();
   private pool: Ent[] = [];
   private frame = 0;
   private stamp = 0;
   private queen: Phaser.GameObjects.Image;
+  private mound: Phaser.GameObjects.Image;
   private projPool: Phaser.GameObjects.Image[] = [];
   private partPool: Phaser.GameObjects.Image[] = [];
   private txtPool: Phaser.GameObjects.Text[] = [];
   private activeTexts = 0;
   private gooGfx: Phaser.GameObjects.Graphics;
+  private stompGfx: Phaser.GameObjects.Graphics;
   private crumbs = new Map<number, { sprite: Phaser.GameObjects.Image; seen: number }>();
   private crumbPool: Phaser.GameObjects.Image[] = [];
 
@@ -38,9 +40,10 @@ export class WorldView {
     private sim: Simulation,
   ) {
     const q = toScreen(sim.cfg.queen.x, sim.cfg.queen.y);
-    scene.add.image(q.x, q.y + 6, 'mound').setDepth(q.y + 1);
+    this.mound = scene.add.image(q.x, q.y + 6, `${sim.state.biomeId}:mound`).setDepth(q.y + 1);
     this.queen = scene.add.image(q.x, q.y - 8, 'queen:0').setDepth(q.y + 3);
     this.gooGfx = scene.add.graphics().setDepth(-1e5);
+    this.stompGfx = scene.add.graphics().setDepth(1e6 + 20);
 
     sim.on((e) => {
       if (e.t === 'attack') {
@@ -57,6 +60,15 @@ export class WorldView {
         this.ringFx(e.x, e.y, e.radius * 28, 0x62e877);
       } else if (e.t === 'ability' && e.kind === 'acidRain') {
         this.acidRainFx(e.x, e.y, e.radius);
+      } else if (e.t === 'ability' && (e.kind === 'frenzy' || e.kind === 'colonyCall')) {
+        this.ringFx(e.x, e.y, 160, e.kind === 'frenzy' ? 0xff4d4d : 0xffd23f);
+      } else if (e.t === 'stompImpact') {
+        this.ringFx(e.x, e.y, e.radius * 32, 0xff3b30);
+      } else if (e.t === 'biomeChanged') {
+        const nq = toScreen(this.sim.cfg.queen.x, this.sim.cfg.queen.y);
+        if (this.scene.textures.exists(`${e.biomeId}:mound`)) this.mound.setTexture(`${e.biomeId}:mound`);
+        this.mound.setPosition(nq.x, nq.y + 6).setDepth(nq.y + 1);
+        this.queen.setPosition(nq.x, nq.y - 8).setDepth(nq.y + 3);
       }
     });
   }
@@ -216,9 +228,18 @@ export class WorldView {
       }
     }
 
+    this.stompGfx.clear();
+    if (s.stompWarn) {
+      const sp = toScreen(s.stompWarn.x, s.stompWarn.y);
+      const pulse = 0.5 + 0.5 * Math.sin(time / 80);
+      this.stompGfx.lineStyle(3, 0xff3b30, 0.7 + pulse * 0.3);
+      this.stompGfx.strokeEllipse(sp.x, sp.y, 140, 70);
+    }
+
     for (const a of s.ants) {
       let ent = this.ants.get(a.id);
-      const tex = `ant:${a.def}:${Math.floor(time / 300 + a.id) % FRAMES}`;
+      const tier = a.branch2 ? ':e2' : a.branch1 ? ':e1' : '';
+      const tex = `ant:${a.def}${tier}:${Math.floor(time / 300 + a.id) % FRAMES}`;
       const p = toScreen(a.x, a.y);
       if (!ent) {
         ent = this.acquire(tex);
@@ -228,11 +249,14 @@ export class WorldView {
         ent.shadow.setDepth(p.y + 1);
         this.ants.set(a.id, ent);
       } else {
-        ent.sprite.setTexture(tex);
+        ent.sprite.setTexture(tex).setPosition(p.x, p.y - 6).setDepth(p.y + 2);
+        ent.shadow.setPosition(p.x, p.y + 3).setDepth(p.y + 1);
       }
+      ent.sprite.setAlpha((a.swallowedT ?? 0) > 0 ? 0.3 : 1);
       if ((a.stunT ?? 0) > 0) ent.sprite.setTint(0x99ccff);
+      else if ((a.poisonT ?? 0) > 0) ent.sprite.setTint(0xb565ff);
       else ent.sprite.clearTint();
-      const maxHp = antHp(this.sim.cfg.antDefs[a.def]!.hp, a.level);
+      const maxHp = this.sim.maxAntHp(a);
       const ratio = a.hp / maxHp;
       if (ratio < 0.999) {
         ent.hpBar.setVisible(true).setPosition(p.x, p.y - 26).setDepth(p.y + 5);
@@ -265,7 +289,7 @@ export class WorldView {
       const ny = ent.sprite.y + (ent.ty - ent.sprite.y) * k;
       if (Math.abs(ent.tx - ent.lastSx) > 0.3) ent.sprite.setFlipX(ent.tx < ent.lastSx);
       ent.lastSx = ent.tx;
-      ent.sprite.setTexture(tex).setPosition(nx, ny).setDepth(p.y + 2);
+      ent.sprite.setTexture(tex).setPosition(nx, ny).setDepth(p.y + 2).setAlpha((e.burrowT ?? 0) > 0 ? 0.28 : 1);
       ent.shadow.setPosition(nx, p.y + 3).setDepth(p.y + 1).setScale(fly ? 0.7 : e.boss ? 1.6 : 1);
 
       if (ent.flashT > 0) {
@@ -296,8 +320,23 @@ export class WorldView {
       ent.seen = this.stamp;
     }
 
+    for (const m of s.minions) {
+      let ent = this.minions.get(m.id);
+      const mp = toScreen(m.x, m.y);
+      const tex = `minion:${this.frame}`;
+      if (!ent) {
+        ent = this.acquire(tex);
+        ent.sprite.setPosition(mp.x, mp.y - 4);
+        this.minions.set(m.id, ent);
+      }
+      ent.sprite.setTexture(tex).setPosition(mp.x, mp.y - 4).setDepth(mp.y + 2);
+      ent.shadow.setPosition(mp.x, mp.y + 2).setDepth(mp.y + 1).setScale(0.65);
+      ent.seen = this.stamp;
+    }
+
     this.sweep(this.ants);
     this.sweep(this.enemies);
+    this.sweep(this.minions);
 
     // migalhas clicaveis
     for (const c of s.crumbs) {

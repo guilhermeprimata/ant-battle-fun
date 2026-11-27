@@ -49,6 +49,14 @@ export function getBiome(id: string): BiomeData {
   return b;
 }
 
+/** Retorna o bioma correspondente a onda n. */
+export function biomeForWave(wave: number): BiomeData {
+  for (const b of BIOMES) {
+    if (wave >= b.waves[0] && wave <= b.waves[1]) return b;
+  }
+  return BIOMES[BIOMES.length - 1]!;
+}
+
 /** Valida todos os dados (zod). Chamado nos testes e no boot em dev. */
 export function validateData(): void {
   ANTS.forEach((a) => AntDefSchema.parse(a));
@@ -67,6 +75,10 @@ export function buildWorld(biomeId = 'garden'): WorldConfig {
   const b = getBiome(biomeId);
   const path = [...pathTiles(b.paths)].filter((k) => k !== `${b.queen.x},${b.queen.y}`).sort();
   return {
+    biomeId: b.id,
+    biomeStartWave: b.waves[0],
+    biomeEndWave: b.waves[1],
+    mechanic: b.mechanic ?? 'none',
     paths: b.paths,
     buildable: buildableTiles(b),
     pathTiles: path,

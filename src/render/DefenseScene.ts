@@ -21,12 +21,14 @@ export const sceneBus = {
   onTick: () => {},
   setView: (_v: ActiveView) => {},
   onOfflineReport: (_r: OfflineReport) => {},
+  onBiomeBanner: (_biomeId: string) => {},
   pendingOffline: null as OfflineReport | null,
 };
 
 export class DefenseScene extends Phaser.Scene {
   sim!: Simulation;
   private view!: WorldView;
+  private mapObjs: Phaser.GameObjects.GameObject[] = [];
   private acc = 0;
   private saveAcc = 0;
   private hover!: Phaser.GameObjects.Graphics;
@@ -43,12 +45,14 @@ export class DefenseScene extends Phaser.Scene {
   create(): void {
     const params = new URLSearchParams(window.location.search);
     this.stress = params.has('stress');
-    const biome = getBiome('garden');
-    const world = buildWorld('garden');
+
+    const loaded = !this.stress && !params.has('reset') ? loadFromStorage() : null;
+    const initialBiomeId = loaded ? loaded.state.biomeId : 'garden';
+    const biome = getBiome(initialBiomeId);
+    const world = buildWorld(initialBiomeId);
     TextureFactory.generate(this, biome);
     this.cameras.main.setBackgroundColor(biome.palette.bg);
 
-    const loaded = !this.stress && !params.has('reset') ? loadFromStorage() : null;
     if (loaded) {
       const report = applyOfflineProgress(loaded.state, loaded.lastSavedAt, Date.now());
       this.sim = new Simulation(world, loaded.state);
@@ -62,7 +66,17 @@ export class DefenseScene extends Phaser.Scene {
       if (params.get('demo') !== '0' && !this.stress) this.setupDemo();
     }
 
-    this.drawMap(biome.size);
+    this.drawMap(biome.id);
+    this.sim.on((e) => {
+      if (e.t === 'biomeChanged') {
+        const nb = getBiome(e.biomeId);
+        TextureFactory.generate(this, nb);
+        this.cameras.main.setBackgroundColor(nb.palette.bg);
+        this.drawMap(nb.id);
+        sceneBus.onBiomeBanner(nb.id);
+        sceneBus.onTick();
+      }
+    });
     this.view = new WorldView(this, this.sim);
     this.hover = this.add.graphics().setDepth(1e6);
 
@@ -111,6 +125,10 @@ export class DefenseScene extends Phaser.Scene {
       },
       setView,
       saveNow,
+      jumpToWave: (w) => {
+        this.sim.jumpToWave(w);
+        sceneBus.onTick();
+      },
     };
     sceneBus.onTick();
   }
@@ -136,20 +154,26 @@ export class DefenseScene extends Phaser.Scene {
     s.waveGap = 0.5;
   }
 
-  private drawMap(size: number): void {
-    const biome = getBiome('garden');
+  private drawMap(biomeId: string): void {
+    for (const o of this.mapObjs) o.destroy();
+    this.mapObjs = [];
+    const biome = getBiome(biomeId);
+    const size = biome.size;
     const path = pathTiles(biome.paths);
     const build = new Set(this.sim.cfg.buildable);
-    const rng = new Rng(77);
+    const rng = new Rng(77 + biome.id.length * 13);
+    const pfx = `${biome.id}:`;
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const k = `${x},${y}`;
-        const key = path.has(k) ? 'tile:path' : build.has(k) ? 'tile:build' : `tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
+        const key = path.has(k) ? `${pfx}tile:path` : build.has(k) ? `${pfx}tile:build` : `${pfx}tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
         const p = toScreen(x, y);
-        this.add.image(p.x, p.y, key).setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK)).setDepth(-1e6 + p.y);
+        const img = this.add.image(p.x, p.y, key).setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK)).setDepth(-1e6 + p.y);
+        this.mapObjs.push(img);
         const nearQueen = Math.abs(x - biome.queen.x) + Math.abs(y - biome.queen.y) < 3;
         if (!path.has(k) && !build.has(k) && !nearQueen && rng.next() < 0.14) {
-          this.add.image(p.x + (rng.next() - 0.5) * 16, p.y + 2, `deco:${rng.pick(DECO_KINDS)}`).setOrigin(0.5, 0.95).setDepth(depthOf(p.y, 2));
+          const deco = this.add.image(p.x + (rng.next() - 0.5) * 16, p.y + 2, `${pfx}deco:${rng.pick(DECO_KINDS)}`).setOrigin(0.5, 0.95).setDepth(depthOf(p.y, 2));
+          this.mapObjs.push(deco);
         }
       }
     }

@@ -1,5 +1,6 @@
 import { BALANCE } from '../../data/balance';
 import { CHAMBERS } from '../../data/chambers';
+import { biomeForWave, buildWorld } from '../../data/world';
 import { computeModifiers, idleFoodPerSec, larvaeCap, type Modifiers } from '../economy/modifiers';
 import { D, Decimal } from '../math/decimal';
 import {
@@ -18,7 +19,8 @@ import {
 } from '../math/formulas';
 import { Rng } from '../math/rng';
 import { createInitialState } from '../state/state';
-import type { AntInst, ChamberId, DmgType, Enemy, GameState, Pt, Priority, SimEvent, WorldConfig } from '../types';
+import type { AntInst, ChamberId, DmgType, Enemy, GameState, Minion, Pt, Priority, SimEvent, WorldConfig } from '../types';
+import { effectiveBlockCount, isSwampPuddle, resolveEvo } from './traits';
 import { generateWave } from './waves';
 
 type Listener = (e: SimEvent) => void;
@@ -27,17 +29,72 @@ export class Simulation {
   readonly dt = BALANCE.tickMs / 1000;
   events: SimEvent[] = [];
   private listeners: Listener[] = [];
-  private cum: number[][];
+  private cum: number[][] = [];
 
   constructor(
-    readonly cfg: WorldConfig,
+    public cfg: WorldConfig,
     public state: GameState = createInitialState(),
   ) {
-    this.cum = cfg.paths.map((p) => {
+    this.recomputePaths();
+  }
+
+  private recomputePaths(): void {
+    this.cum = this.cfg.paths.map((p) => {
       const c = [0];
       for (let i = 1; i < p.length; i++) c.push(c[i - 1]! + dist(p[i - 1]!, p[i]!));
       return c;
     });
+  }
+
+  /** Troca o mapa/bioma mantendo formigas posicionadas (realoca se o tile mudou). */
+  setWorld(next: WorldConfig): void {
+    this.cfg = next;
+    this.recomputePaths();
+    const s = this.state;
+    s.biomeId = next.biomeId ?? s.biomeId;
+    s.enemies = [];
+    s.minions = [];
+    s.gooZones = [];
+    s.crumbs = [];
+    s.stompWarn = undefined;
+    s.spawnQueue = [];
+    s.waveActive = false;
+    s.waveGap = BALANCE.waveGapSec;
+    const used = new Set<string>();
+    for (const a of s.ants) {
+      const def = next.antDefs[a.def];
+      const pool = def?.blocker ? next.pathTiles : next.buildable;
+      const k = `${a.x},${a.y}`;
+      if (pool.includes(k) && !used.has(k)) {
+        used.add(k);
+        continue;
+      }
+      const alt = pool.find((tk) => !used.has(tk));
+      if (alt) {
+        const [nx, ny] = alt.split(',').map(Number) as [number, number];
+        a.x = nx;
+        a.y = ny;
+        used.add(alt);
+      }
+    }
+    this.emit({ t: 'biomeChanged', biomeId: s.biomeId });
+  }
+
+  /** Pula para uma onda/bioma (debug/testes). */
+  jumpToWave(wave: number): void {
+    const s = this.state;
+    s.wave = Math.max(1, wave);
+    s.maxWave = Math.max(s.maxWave, s.wave);
+    const b = biomeForWave(s.wave);
+    if (b.id !== (this.cfg.biomeId ?? s.biomeId)) {
+      this.setWorld(buildWorld(b.id));
+    } else {
+      s.enemies = [];
+      s.minions = [];
+      s.spawnQueue = [];
+      s.waveActive = false;
+      s.waveGap = 0.2;
+    }
   }
 
   on(fn: Listener): void {
@@ -84,10 +141,15 @@ export class Simulation {
     return { ...path[path.length - 1]! };
   }
 
+  localWave(): number {
+    return Math.max(1, this.state.wave - (this.cfg.biomeStartWave ?? 1) + 1);
+  }
+
   unlockedLanes(): number {
+    const lw = this.localWave();
     let n = 0;
     BALANCE.laneUnlockWaves.forEach((w, i) => {
-      if (this.state.wave >= w && i < this.cfg.paths.length) n = i + 1;
+      if (lw >= w && i < this.cfg.paths.length) n = i + 1;
     });
     return Math.max(1, n);
   }
@@ -137,9 +199,43 @@ export class Simulation {
     s.food = s.food.sub(cost);
     ant.spent = ant.spent.add(cost);
     ant.level += n;
-    ant.hp = antHp(def.hp, ant.level);
+    ant.hp = this.maxAntHp(ant);
     this.emit({ t: 'antUpgraded', id, level: ant.level });
     return n;
+  }
+
+  maxAntHp(ant: AntInst): number {
+    const def = this.cfg.antDefs[ant.def]!;
+    const evo = resolveEvo(ant);
+    return antHp(def.hp, ant.level) * (evo.hpMult ?? 1);
+  }
+
+  evolveAnt(id: number, choice: 'A' | 'B' | '1' | '2'): boolean {
+    const ant = this.state.ants.find((a) => a.id === id);
+    if (!ant) return false;
+    if ((choice === 'A' || choice === 'B') && ant.level >= 25 && !ant.branch1) {
+      ant.branch1 = choice;
+      ant.hp = this.maxAntHp(ant);
+      return true;
+    }
+    if ((choice === '1' || choice === '2') && ant.level >= 50 && ant.branch1 && !ant.branch2) {
+      ant.branch2 = choice;
+      ant.hp = this.maxAntHp(ant);
+      return true;
+    }
+    return false;
+  }
+
+  respecAnt(id: number, free = false): boolean {
+    const s = this.state;
+    const ant = s.ants.find((a) => a.id === id);
+    if (!ant || !ant.branch1) return false;
+    if (!free && s.gems < BALANCE.respecGems) return false;
+    if (!free) s.gems -= BALANCE.respecGems;
+    ant.branch1 = undefined;
+    ant.branch2 = undefined;
+    ant.hp = this.maxAntHp(ant);
+    return true;
   }
 
   upgradeAntMax(id: number): number {
@@ -232,7 +328,15 @@ export class Simulation {
     return this.state.maxWave >= BALANCE.acidRainUnlockWave && this.state.energy >= BALANCE.abilityEnergyMax;
   }
 
-  /** Ativa a Chuva de Acido da Rainha (GDD 4.6). */
+  canCastFrenzy(): boolean {
+    return this.state.maxWave >= BALANCE.frenzyUnlockWave && this.state.energy >= BALANCE.abilityEnergyMax;
+  }
+
+  canCastColonyCall(): boolean {
+    return this.state.maxWave >= BALANCE.colonyCallUnlockWave && this.state.energy >= BALANCE.abilityEnergyMax;
+  }
+
+  /** Chuva de Acido (onda 10+). */
   castAcidRain(tx?: number, ty?: number): boolean {
     if (!this.canCastAcidRain()) return false;
     const s = this.state;
@@ -253,7 +357,7 @@ export class Simulation {
     for (const e of s.enemies) {
       if (e.hp.lte(0)) continue;
       if (Math.hypot(e.x - x, e.y - y) <= BALANCE.acidRainRadius) {
-        this.damageEnemy(e, dmg, 'acid');
+        this.damageEnemy(e, dmg, 'acid', true);
       }
     }
     s.energy = 0;
@@ -261,8 +365,43 @@ export class Simulation {
     return true;
   }
 
+  /** Frenesi: +50% velocidade de ataque por 10s (onda 30+). */
+  castFrenzy(): boolean {
+    if (!this.canCastFrenzy()) return false;
+    const s = this.state;
+    s.energy = 0;
+    s.frenzyT = BALANCE.frenzyDur;
+    this.emit({ t: 'ability', kind: 'frenzy', x: this.cfg.queen.x, y: this.cfg.queen.y, radius: 8 });
+    return true;
+  }
+
+  /** Chamado da Colonia: invoca 20 operarias bloqueadoras nas trilhas (onda 75+). */
+  castColonyCall(): boolean {
+    if (!this.canCastColonyCall()) return false;
+    const s = this.state;
+    s.energy = 0;
+    const scale = 1 + s.wave * 0.25;
+    const lanes = this.unlockedLanes();
+    for (let i = 0; i < BALANCE.colonyCallCount; i++) {
+      const lane = i % lanes;
+      const len = this.pathLength(lane);
+      const p = this.posOnPath(lane, len * (0.35 + (i / BALANCE.colonyCallCount) * 0.5));
+      s.minions.push({
+        id: s.nextId++,
+        x: p.x,
+        y: p.y,
+        hp: 40 * scale,
+        maxHp: 40 * scale,
+        damage: 5 * scale,
+        ttl: BALANCE.colonyCallDur,
+        cd: 0,
+      });
+    }
+    this.emit({ t: 'ability', kind: 'colonyCall', x: this.cfg.queen.x, y: this.cfg.queen.y, radius: 8 });
+    return true;
+  }
+
   // ---------- loop ----------
-  /** Avanca conforme a velocidade do jogo (x1/x2/x3). */
   step(): void {
     for (let i = 0; i < this.state.speed; i++) this.tick();
   }
@@ -273,8 +412,14 @@ export class Simulation {
     const mods = this.modifiers();
     const idle = idleFoodPerSec(s, mods);
     if (idle.gt(0)) s.food = s.food.add(idle.mul(this.dt));
-    // media movel (5 min = 300s) da comida ganha em ondas
     s.waveFoodEma = s.waveFoodEma.mul(1 - this.dt / 300);
+
+    // producao passiva de evolucoes (ex.: Cortadeira Jardineira)
+    for (const a of s.ants) {
+      const evo = resolveEvo(a);
+      if (evo.foodPerSec) s.food = s.food.add(D(evo.foodPerSec).mul(mods.foodGlobal).mul(this.dt));
+    }
+
     if (s.larvae < s.larvaeMax) {
       s.larvaTimer += this.dt;
       if (s.larvaTimer >= BALANCE.larvaIntervalSec) {
@@ -285,11 +430,15 @@ export class Simulation {
       s.larvaTimer = 0;
     }
 
+    if (s.frenzyT > 0) s.frenzyT = Math.max(0, s.frenzyT - this.dt);
+
     this.waveSystem();
+    this.envSystem();
     this.blockSystem();
     this.moveSystem();
     this.bossAbilitySystem();
     this.attackSystem(mods);
+    this.minionSystem();
     this.statusSystem();
     this.cleanupAndWaveEnd(mods);
 
@@ -298,7 +447,7 @@ export class Simulation {
         s.queenHp = Math.min(s.queenMaxHp, s.queenHp + s.queenMaxHp * BALANCE.queenRegenPerSec * this.dt);
       }
       for (const ant of s.ants) {
-        const maxHp = antHp(this.cfg.antDefs[ant.def]!.hp, ant.level);
+        const maxHp = this.maxAntHp(ant);
         if (ant.hp < maxHp) ant.hp = Math.min(maxHp, ant.hp + maxHp * 0.1 * this.dt);
       }
     }
@@ -319,6 +468,36 @@ export class Simulation {
     while (s.spawnQueue.length > 0 && s.spawnQueue[0]!.delay <= s.waveTime) {
       const sp = s.spawnQueue.shift()!;
       this.spawn(sp.def, sp.boss);
+    }
+  }
+
+  private envSystem(): void {
+    const s = this.state;
+    if (this.cfg.mechanic !== 'stomp' || this.localWave() % 7 !== 0 || !s.waveActive) {
+      s.stompWarn = undefined;
+      return;
+    }
+    if (s.stompWarn) {
+      s.stompWarn.t -= this.dt;
+      if (s.stompWarn.t <= 0) {
+        const { x, y } = s.stompWarn;
+        s.stompWarn = undefined;
+        for (const a of s.ants) {
+          if (Math.hypot(a.x - x, a.y - y) <= 2.5) a.stunT = Math.max(a.stunT ?? 0, 2);
+        }
+        this.emit({ t: 'stompImpact', x, y, radius: 2.5 });
+      }
+      return;
+    }
+    s.stompCd -= this.dt;
+    if (s.stompCd <= 0) {
+      s.stompCd = 12;
+      if (s.ants.length > 0) {
+        const rng = new Rng(s.rng);
+        const target = rng.pick(s.ants);
+        s.rng = rng.state;
+        s.stompWarn = { x: target.x, y: target.y, t: 3 };
+      }
     }
   }
 
@@ -346,6 +525,7 @@ export class Simulation {
     const rwMult = milestone ? BALANCE.bossRewardMult * 2 : boss ? BALANCE.bossRewardMult : 1;
     const hp = enemyHp(def.hp, s.wave).mul(hpMult);
     const p = this.posOnPath(lane, d);
+    const shield = def.traits?.includes('shield') ? enemyHp(100, s.wave).toNumber() : 0;
     const e: Enemy = {
       id: s.nextId++,
       def: defId,
@@ -364,6 +544,9 @@ export class Simulation {
       dotT: 0,
       blockedBy: 0,
       abilityT: boss ? BALANCE.bossAbilityEvery : undefined,
+      shield,
+      burrowCycle: def.traits?.includes('burrow') ? 4 : undefined,
+      burrowT: 0,
     };
     s.enemies.push(e);
     if (boss) this.emit({ t: 'bossSpawned', def: defId });
@@ -376,12 +559,20 @@ export class Simulation {
     const antById = new Map<number, AntInst>();
     for (const a of s.ants) {
       if (a.stunT && a.stunT > 0) a.stunT = Math.max(0, a.stunT - this.dt);
+      if (a.swallowedT && a.swallowedT > 0) {
+        a.swallowedT = Math.max(0, a.swallowedT - this.dt);
+        if (a.swallowedT === 0) a.swallowBossId = undefined;
+      }
+      if (a.poisonT && a.poisonT > 0) {
+        a.poisonT = Math.max(0, a.poisonT - this.dt);
+        a.hp -= 4 * this.dt;
+      }
       antById.set(a.id, a);
     }
     for (const e of s.enemies) {
       if (e.blockedBy === 0) continue;
       const b = antById.get(e.blockedBy);
-      if (!b || b.hp <= 0 || Math.hypot(e.x - b.x, e.y - b.y) > 0.9) {
+      if (!b || b.hp <= 0 || (b.swallowedT ?? 0) > 0 || (e.burrowT ?? 0) > 0 || Math.hypot(e.x - b.x, e.y - b.y) > 1.2) {
         e.blockedBy = 0;
       } else {
         counts.set(b.id, (counts.get(b.id) ?? 0) + 1);
@@ -389,16 +580,18 @@ export class Simulation {
     }
     const waveDpsScale = BALANCE.enemyDpsMult * BALANCE.enemyDpsGrowth ** (s.wave - 1);
     for (const e of s.enemies) {
-      if (e.hp.lte(0)) continue;
+      if (e.hp.lte(0) || (e.burrowT ?? 0) > 0) continue;
       const ed = this.cfg.enemyDefs[e.def]!;
-      if (ed.flying) continue;
+      if (ed.flying || ed.traits?.includes('jump_blocker')) continue;
       if (e.blockedBy === 0) {
         for (const a of s.ants) {
-          const ad = this.cfg.antDefs[a.def]!;
-          if (!ad.blocker || a.hp <= 0) continue;
+          if (a.hp <= 0 || (a.swallowedT ?? 0) > 0) continue;
+          const cap = effectiveBlockCount(a, this.cfg.antDefs[a.def]!);
+          if (cap <= 0) continue;
           const used = counts.get(a.id) ?? 0;
-          if (used >= (ad.blockCount ?? 1)) continue;
-          if (Math.hypot(e.x - a.x, e.y - a.y) <= 0.75) {
+          if (used >= cap) continue;
+          const reach = this.cfg.antDefs[a.def]!.blocker ? 0.75 : 1.1;
+          if (Math.hypot(e.x - a.x, e.y - a.y) <= reach) {
             e.blockedBy = a.id;
             counts.set(a.id, used + 1);
             break;
@@ -410,6 +603,10 @@ export class Simulation {
         if (blocker && blocker.hp > 0) {
           const dps = ed.queenDmg * waveDpsScale * (e.boss ? 3 : 1);
           blocker.hp -= dps * this.dt;
+          if (ed.traits?.includes('stuns_blocker') && s.tick % 40 === e.id % 40) {
+            blocker.stunT = Math.max(blocker.stunT ?? 0, 0.8);
+          }
+          if (ed.traits?.includes('poison_ant')) blocker.poisonT = Math.max(blocker.poisonT ?? 0, 2);
         }
       }
     }
@@ -427,19 +624,25 @@ export class Simulation {
 
   private moveSystem(): void {
     const s = this.state;
+    const isNoon = this.cfg.mechanic === 'heat' && this.localWave() % 4 === 0;
     for (const e of s.enemies) {
       if (e.hp.lte(0) || e.stunT > 0 || e.blockedBy !== 0) continue;
       const def = this.cfg.enemyDefs[e.def]!;
-      let gooMult = 1;
+      let mult = 1;
       if (!def.flying && s.gooZones.length > 0) {
         for (const gz of s.gooZones) {
           if (Math.hypot(e.x - gz.x, e.y - gz.y) <= 0.9) {
-            gooMult = 1.2;
+            mult *= 1.2;
             break;
           }
         }
       }
-      e.d += def.speed * (e.slowT > 0 ? e.slowF : 1) * gooMult * this.dt;
+      if (isNoon) mult *= 1.1;
+      if (!def.flying && isSwampPuddle(this.cfg.biomeId, e.x, e.y)) mult *= 0.75;
+      if (def.traits?.includes('roll') && (e.hitsTaken ?? 0) < 3) mult *= 2;
+      if (def.traits?.includes('vacuum') && (e.vacuumPhase ?? 0) > 0) mult *= 1 + 0.3 * (e.vacuumPhase ?? 0);
+
+      e.d += def.speed * (e.slowT > 0 ? e.slowF : 1) * mult * this.dt;
       const len = this.pathLength(e.lane);
       if (e.d >= len) {
         e.d = len;
@@ -475,6 +678,17 @@ export class Simulation {
           if (Math.hypot(ant.x - e.x, ant.y - e.y) <= 2.5) ant.stunT = Math.max(ant.stunT ?? 0, 2);
         }
       }
+      if (ed.traits?.includes('sting') && s.ants.length > 0) {
+        const target = s.ants[s.tick % s.ants.length]!;
+        target.stunT = Math.max(target.stunT ?? 0, 4);
+      }
+      if (ed.traits?.includes('swallow')) {
+        const cand = s.ants.find((a) => (a.swallowedT ?? 0) <= 0 && Math.hypot(a.x - e.x, a.y - e.y) <= 3);
+        if (cand) {
+          cand.swallowedT = 6;
+          cand.swallowBossId = e.id;
+        }
+      }
     }
   }
 
@@ -490,11 +704,20 @@ export class Simulation {
   private queenFalls(): void {
     const s = this.state;
     s.wave = Math.max(1, s.wave - BALANCE.defeatRewind);
+    const b = biomeForWave(s.wave);
+    if (b.id !== (this.cfg.biomeId ?? s.biomeId)) {
+      this.cfg = buildWorld(b.id);
+      this.recomputePaths();
+      s.biomeId = b.id;
+      this.emit({ t: 'biomeChanged', biomeId: b.id });
+    }
     s.farm = true;
     s.farmTimer = 0;
     s.enemies = [];
+    s.minions = [];
     s.spawnQueue = [];
     s.gooZones = [];
+    s.stompWarn = undefined;
     s.waveActive = false;
     s.waveGap = BALANCE.waveGapSec;
     s.queenHp = s.queenMaxHp;
@@ -503,22 +726,72 @@ export class Simulation {
 
   private attackSystem(mods: Modifiers): void {
     const s = this.state;
+    const isFog = this.cfg.mechanic === 'fog' && this.localWave() % 3 === 0;
+    const isHeat = this.cfg.mechanic === 'heat' && this.localWave() % 4 === 0;
+    const frenzy = s.frenzyT > 0 ? BALANCE.frenzyRateMult : 1;
+
+    // calcula auras de dano de Inspiradoras / Guardias
+    const auraBonusFor = (ant: AntInst): number => {
+      let b = 0;
+      for (const other of s.ants) {
+        if ((other.stunT ?? 0) > 0 || (other.swallowedT ?? 0) > 0) continue;
+        const oe = resolveEvo(other);
+        if (oe.auraDmg && Math.hypot(other.x - ant.x, other.y - ant.y) <= 2.6) b += oe.auraDmg;
+      }
+      return 1 + b;
+    };
+
     for (const ant of s.ants) {
       const def = this.cfg.antDefs[ant.def]!;
-      if ((ant.stunT ?? 0) > 0) continue;
+      const evo = resolveEvo(ant);
+      if ((ant.stunT ?? 0) > 0 || (ant.swallowedT ?? 0) > 0) continue;
+
+      let rate = def.rate * mods.attackRate * frenzy * (evo.rateMult ?? 1);
+      if (isSwampPuddle(this.cfg.biomeId, ant.x, ant.y)) rate *= 0.85;
+      if (ant.def === 'weaver' && s.enemies.some((e) => this.cfg.enemyDefs[e.def]?.traits?.includes('disrupt_weaver') && Math.hypot(e.x - ant.x, e.y - ant.y) <= 3)) {
+        rate *= 0.7;
+      }
       ant.cd -= this.dt;
+
       if (def.heal) {
-        this.healTick(ant);
+        this.healTick(ant, isHeat ? 0.8 : 1, evo.queenHealMult ?? 1);
+        continue;
+      }
+      if (def.summon) {
+        if (ant.cd <= 0) {
+          ant.cd += def.summon.interval;
+          const cnt = evo.miniCount ?? def.summon.count;
+          const mult = (evo.miniMult ?? 1) * (1 + 0.15 * (ant.level - 1)) * 2 ** Math.floor(ant.level / BALANCE.evolveEvery);
+          const dmg = def.summon.damage * mult * mods.damageGlobal.toNumber();
+          const hp = def.summon.hp * mult;
+          for (let i = 0; i < cnt && s.minions.length < 40; i++) {
+            s.minions.push({
+              id: s.nextId++,
+              x: ant.x + ((i % 3) - 1) * 0.25,
+              y: ant.y + (Math.floor(i / 3) - 0.5) * 0.25,
+              hp,
+              maxHp: hp,
+              damage: dmg,
+              ttl: def.summon.interval + 2,
+              cd: 0,
+              explode: evo.explode,
+            });
+          }
+        }
         continue;
       }
       if (def.damage <= 0 || ant.cd > 0) continue;
-      const target = this.pickTarget(ant);
+
+      const range = (def.range + (evo.rangeAdd ?? 0)) * (isFog ? 0.9 : 1);
+      const target = this.pickTarget(ant, range);
       if (!target) {
         ant.cd = 0;
         continue;
       }
-      ant.cd += 1 / (def.rate * mods.attackRate);
-      const dmg = antDamage(def.damage, ant.level, mods.damageGlobal);
+      ant.cd += 1 / Math.max(0.1, rate);
+      const aura = auraBonusFor(ant);
+      const dmg = antDamage(def.damage, ant.level, mods.damageGlobal.mul(evo.dmgMult ?? 1).mul(aura));
+      const aoeR = def.aoe ? def.aoe * (evo.aoeMult ?? 1) : evo.aoeMult ? 1.2 * evo.aoeMult : undefined;
       this.emit({
         t: 'attack',
         ant: ant.id,
@@ -528,44 +801,123 @@ export class Simulation {
         fromY: ant.y,
         toX: target.x,
         toY: target.y,
-        aoe: def.aoe,
+        aoe: aoeR,
       });
-      if (def.aoe) {
-        const tx = target.x;
-        const ty = target.y;
+
+      const hits: Enemy[] = [];
+      if (aoeR) {
         for (const e of s.enemies) {
-          if (e.hp.lte(0)) continue;
+          if (e.hp.lte(0) || (e.burrowT ?? 0) > 0) continue;
           const ed = this.cfg.enemyDefs[e.def]!;
           if (def.targets === 'ground' && ed.flying) continue;
           if (def.targets === 'air' && !ed.flying) continue;
-          if (Math.hypot(e.x - tx, e.y - ty) <= def.aoe) {
-            this.damageEnemy(e, dmg, def.dmgType);
-            this.applyOnHit(e, def);
-          }
+          if (Math.hypot(e.x - target.x, e.y - target.y) <= aoeR) hits.push(e);
+        }
+      } else if (evo.cleave) {
+        hits.push(target);
+        for (const e of s.enemies) {
+          if (hits.length >= evo.cleave) break;
+          if (e.id === target.id || e.hp.lte(0) || (e.burrowT ?? 0) > 0) continue;
+          if (Math.hypot(e.x - target.x, e.y - target.y) <= 1.5) hits.push(e);
         }
       } else {
-        this.damageEnemy(target, dmg, def.dmgType);
-        this.applyOnHit(target, def);
+        hits.push(target);
+      }
+
+      for (const e of hits) {
+        this.applySingleHit(e, dmg, def, evo);
       }
     }
   }
 
-  private healTick(ant: AntInst): void {
+  private applySingleHit(e: Enemy, baseDmg: Decimal, def: { dmgType: DmgType; slow?: { factor: number; dur: number }; stun?: number }, evo: ReturnType<typeof resolveEvo>): void {
+    const ed = this.cfg.enemyDefs[e.def]!;
+    if (ed.traits?.includes('dodge')) {
+      const rng = new Rng(this.state.rng);
+      const dodged = rng.next() < 0.25;
+      this.state.rng = rng.state;
+      if (dodged) return;
+    }
+    let dmg = baseDmg;
+    if (e.boss && evo.bossMult) dmg = dmg.mul(evo.bossMult);
+    this.damageEnemy(e, dmg, def.dmgType);
+    if (evo.armorShred) e.armorShred = Math.max(e.armorShred ?? 0, evo.armorShred);
+    const slow = evo.slow ?? def.slow;
+    if (slow) {
+      e.slowF = Math.min(e.slowF, slow.factor);
+      e.slowT = Math.max(e.slowT, slow.dur);
+    }
+    const stun = evo.stun ?? def.stun;
+    if (stun) e.stunT = Math.max(e.stunT, stun);
+    if (evo.dotMult) {
+      e.dotDps = dmg.mul(0.5 * evo.dotMult);
+      e.dotT = 3;
+    }
+    if (evo.fear) e.d = Math.max(0, e.d - 0.35);
+    if (evo.executePct && !e.boss && e.hp.gt(0) && e.hp.lt(e.maxHp.mul(evo.executePct))) {
+      e.hp = D(0);
+    }
+  }
+
+  private minionSystem(): void {
+    const s = this.state;
+    if (s.minions.length === 0) return;
+    const alive: Minion[] = [];
+    for (const m of s.minions) {
+      m.ttl -= this.dt;
+      m.cd = Math.max(0, m.cd - this.dt);
+      if (m.ttl <= 0 || m.hp <= 0) continue;
+      // busca inimigo terrestre proximo
+      let best: Enemy | null = null;
+      let bestD = 999;
+      for (const e of s.enemies) {
+        if (e.hp.lte(0) || (e.burrowT ?? 0) > 0 || this.cfg.enemyDefs[e.def]?.flying) continue;
+        const d = Math.hypot(e.x - m.x, e.y - m.y);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+      if (best) {
+        if (bestD > 0.35) {
+          m.x += ((best.x - m.x) / bestD) * 2.2 * this.dt;
+          m.y += ((best.y - m.y) / bestD) * 2.2 * this.dt;
+        } else if (m.cd <= 0) {
+          m.cd = 0.6;
+          this.damageEnemy(best, D(m.damage), 'physical');
+          if (m.explode) {
+            for (const o of s.enemies) {
+              if (o.hp.gt(0) && Math.hypot(o.x - m.x, o.y - m.y) <= 1.2) this.damageEnemy(o, D(m.damage * 1.5), 'fire');
+            }
+            m.hp = 0;
+            continue;
+          }
+        }
+      }
+      alive.push(m);
+    }
+    s.minions = alive;
+  }
+
+  private healTick(ant: AntInst, heatMult: number, queenMult: number): void {
     const s = this.state;
     const def = this.cfg.antDefs[ant.def]!;
     const h = def.heal!;
-    const scale = (1 + 0.12 * (ant.level - 1)) * 1.5 ** Math.floor(ant.level / BALANCE.evolveEvery);
+    // mosquito bloqueia cura em area
+    const blocked = s.enemies.some((e) => this.cfg.enemyDefs[e.def]?.traits?.includes('anti_heal') && Math.hypot(e.x - ant.x, e.y - ant.y) <= 2.5);
+    if (blocked) return;
+    const scale = (1 + 0.12 * (ant.level - 1)) * 1.5 ** Math.floor(ant.level / BALANCE.evolveEvery) * heatMult;
     let healed = false;
     for (const other of s.ants) {
       if (Math.hypot(other.x - ant.x, other.y - ant.y) > h.radius) continue;
-      const maxHp = antHp(this.cfg.antDefs[other.def]!.hp, other.level);
+      const maxHp = this.maxAntHp(other);
       if (other.hp < maxHp) {
         other.hp = Math.min(maxHp, other.hp + h.perSec * scale * this.dt);
         healed = true;
       }
     }
     if (s.queenHp < s.queenMaxHp) {
-      s.queenHp = Math.min(s.queenMaxHp, s.queenHp + h.queenPerSec * scale * this.dt);
+      s.queenHp = Math.min(s.queenMaxHp, s.queenHp + h.queenPerSec * scale * queenMult * this.dt);
       healed = true;
     }
     if (healed && ant.cd <= 0) {
@@ -576,23 +928,15 @@ export class Simulation {
     }
   }
 
-  private applyOnHit(target: Enemy, def: { slow?: { factor: number; dur: number }; stun?: number }): void {
-    if (def.slow) {
-      target.slowF = Math.min(target.slowF, def.slow.factor);
-      target.slowT = Math.max(target.slowT, def.slow.dur);
-    }
-    if (def.stun) target.stunT = Math.max(target.stunT, def.stun);
-  }
-
-  private pickTarget(ant: AntInst): Enemy | null {
+  private pickTarget(ant: AntInst, range: number): Enemy | null {
     const def = this.cfg.antDefs[ant.def]!;
     let best: Enemy | null = null;
     for (const e of this.state.enemies) {
-      if (e.hp.lte(0)) continue;
+      if (e.hp.lte(0) || (e.burrowT ?? 0) > 0) continue;
       const ed = this.cfg.enemyDefs[e.def]!;
       if (def.targets === 'ground' && ed.flying) continue;
       if (def.targets === 'air' && !ed.flying) continue;
-      if (Math.hypot(e.x - ant.x, e.y - ant.y) > def.range) continue;
+      if (Math.hypot(e.x - ant.x, e.y - ant.y) > range) continue;
       if (!best || this.better(e, best, ant.prio)) best = e;
     }
     return best;
@@ -615,21 +959,74 @@ export class Simulation {
     }
   }
 
-  damageEnemy(e: Enemy, raw: Decimal, type: DmgType): void {
+  damageEnemy(e: Enemy, raw: Decimal, type: DmgType, ignoreVacuum = false): void {
     const ed = this.cfg.enemyDefs[e.def]!;
+    if (type === 'fire' && ed.traits?.includes('fire_immune')) return;
     let m = 1;
-    if (type === 'physical') m = mitigation(ed.armor);
-    else if (type === 'acid') m = mitigation(ed.acidRes);
-    const dmg = raw.mul(m);
+    if (type === 'physical') {
+      const armor = Math.max(0, (e.shellT && e.shellT > 0 ? 0.9 : ed.armor) - (e.armorShred ?? 0));
+      m = mitigation(armor);
+    } else if (type === 'acid') {
+      m = mitigation(ed.acidRes);
+    }
+    if (!ignoreVacuum && ed.traits?.includes('vacuum')) m *= 0.6; // suga parte dos projeteis
+
+    let dmg = raw.mul(m);
+    e.hitsTaken = (e.hitsTaken ?? 0) + 1;
+    if (ed.traits?.includes('shell') && (e.shellT ?? 0) <= 0) e.shellT = 2;
+
+    if (e.shield && e.shield > 0) {
+      const n = dmg.toNumber();
+      if (n <= e.shield) {
+        e.shield -= n;
+        return;
+      }
+      dmg = dmg.sub(e.shield);
+      e.shield = 0;
+    }
+
     e.hp = e.hp.sub(dmg);
     this.emit({ t: 'enemyHit', id: e.id, damage: dmg, x: e.x, y: e.y });
+
+    if (ed.traits?.includes('swallow')) {
+      const swallowed = this.state.ants.find((a) => a.swallowBossId === e.id && (a.swallowedT ?? 0) > 0);
+      if (swallowed && dmg.gte(e.maxHp.mul(0.05))) {
+        swallowed.swallowedT = 0;
+        swallowed.swallowBossId = undefined;
+      }
+    }
+    if (ed.traits?.includes('vacuum')) {
+      const ratio = e.hp.div(e.maxHp).toNumber();
+      const nextPhase = ratio <= 0.33 ? 2 : ratio <= 0.66 ? 1 : 0;
+      if (nextPhase > (e.vacuumPhase ?? 0)) {
+        e.vacuumPhase = nextPhase;
+        e.slowT = 0;
+        e.stunT = 0;
+      }
+    }
   }
 
   private statusSystem(): void {
     const s = this.state;
     for (const e of s.enemies) {
+      const ed = this.cfg.enemyDefs[e.def]!;
       if (e.slowT > 0) e.slowT = Math.max(0, e.slowT - this.dt);
       if (e.stunT > 0) e.stunT = Math.max(0, e.stunT - this.dt);
+      if (e.shellT && e.shellT > 0) e.shellT = Math.max(0, e.shellT - this.dt);
+      if (e.burrowCycle !== undefined) {
+        if (e.burrowT && e.burrowT > 0) {
+          e.burrowT = Math.max(0, e.burrowT - this.dt);
+        } else {
+          e.burrowCycle -= this.dt;
+          if (e.burrowCycle <= 0) {
+            e.burrowT = 2;
+            e.burrowCycle = 4;
+          }
+        }
+      }
+      if (ed.traits?.includes('regen') && e.hp.gt(0) && e.hp.lt(e.maxHp)) {
+        e.hp = Decimal.min(e.maxHp, e.hp.add(e.maxHp.mul(0.03 * this.dt)));
+      }
       if (e.dotDps && e.dotT > 0) {
         e.hp = e.hp.sub(e.dotDps.mul(this.dt));
         e.dotT = Math.max(0, e.dotT - this.dt);
@@ -654,10 +1051,23 @@ export class Simulation {
     const s = this.state;
     const alive: Enemy[] = [];
     const rng = new Rng(s.rng);
+    const extraSpawns: { def: string; lane: number; d: number; hpRatio: number }[] = [];
+
     for (const e of s.enemies) {
       if (e.hp.gt(0)) {
         alive.push(e);
         continue;
+      }
+      const ed = this.cfg.enemyDefs[e.def];
+      if (ed?.traits?.includes('revives') && !e.revived && e.reward.gt(0)) {
+        e.revived = true;
+        e.hp = e.maxHp.mul(0.5);
+        alive.push(e);
+        continue;
+      }
+      if (ed?.traits?.includes('splits') && !e.revived && e.reward.gt(0)) {
+        extraSpawns.push({ def: e.def, lane: e.lane, d: Math.max(0, e.d - 0.3), hpRatio: 0.4 });
+        extraSpawns.push({ def: e.def, lane: e.lane, d: Math.max(0, e.d - 0.6), hpRatio: 0.4 });
       }
       if (e.reward.gt(0)) {
         const reward = e.reward.mul(mods.foodGlobal);
@@ -675,6 +1085,24 @@ export class Simulation {
     }
     s.rng = rng.state;
     s.enemies = alive;
+    for (const sp of extraSpawns) {
+      const child = this.spawnAt(sp.def, sp.lane, sp.d, false);
+      if (child) {
+        child.hp = child.maxHp.mul(sp.hpRatio);
+        child.maxHp = child.hp;
+        child.reward = child.reward.mul(0.35);
+        // evita divisao infinita
+        if (!child.def.endsWith('_split')) child.revived = true;
+      }
+    }
+    // garante que metades de centopeia nao dividam de novo
+    if (extraSpawns.length > 0) {
+      for (let i = s.enemies.length - extraSpawns.length; i < s.enemies.length; i++) {
+        const c = s.enemies[i];
+        if (c) c.reward = c.reward.mul(0.5);
+      }
+    }
+
     if (s.waveActive && s.spawnQueue.length === 0 && s.enemies.length === 0) {
       this.emit({ t: 'waveCleared', wave: s.wave });
       s.waveActive = false;
@@ -682,6 +1110,13 @@ export class Simulation {
       if (!s.farm) {
         s.wave++;
         s.maxWave = Math.max(s.maxWave, s.wave);
+        const end = this.cfg.biomeEndWave ?? 999999;
+        if (s.wave > end) {
+          const next = biomeForWave(s.wave);
+          if (next.id !== (this.cfg.biomeId ?? s.biomeId)) {
+            this.setWorld(buildWorld(next.id));
+          }
+        }
       }
     }
   }

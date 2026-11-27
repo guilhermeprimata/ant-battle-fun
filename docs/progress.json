@@ -41,8 +41,13 @@
       "end": "2026-11-27 23:17"
     },
     "F08": {
-      "status": "IN_PROGRESS",
+      "status": "DONE",
       "start": "2026-11-27 23:17",
+      "end": "2026-11-27 23:39"
+    },
+    "F09": {
+      "status": "IN_PROGRESS",
+      "start": "2026-11-27 23:39",
       "end": ""
     }
   },
@@ -54,6 +59,7 @@
     "### F04 - 2026-11-27 23:04 - DONE\n- Bloqueio na trilha (Cortadeira ate 3 alvos, sofre dano e morre), AoE (Bombardeira), Cura (Curandeira), voadores, gosma da Lesma, invocacao do Cupim Rei, stomp do Louva-a-Deus Rei, Chuva de Acido da Rainha (onda 10+, energia por abate).\n- WorldView com barras de HP, flash de acerto, numeros flutuantes, pop de morte, aneis AoE/cura e HUD minimo + seletor de tile.\n- Fix Playwright Windows: ANGLE SwiftShader + workers=1.",
     "### F05 - 2026-11-27 23:09 - DONE\n- Economia idle: 6 camaras (Ninho, Fungos, Bercario, Despensa, Quartel, Trono), operarias geram Comida/s, larvas regeneram a cada 20s ate o limite.\n- Migalhas clicaveis (8% chance, 6s TTL), upgrades x1/x10/xMax ate 1e300, pipeline de modificadores (core/economy/modifiers.ts).\n- Cena ColonyScene em corte isometrico com operarias andando. 35 testes unitarios + 4 e2e verdes.",
     "### F06 - 2026-11-27 23:14 - DONE\n- Design system leve (styles.css, Icon SVG, Button/Panel/ProgressBar/ResourceCounter/Modal/BottomSheet).\n- HUD com recursos animados, barra da Rainha, bioma/onda, velocidade/pausa e Chuva de Acido com anel radial.\n- Abas Defesa, Colonia (x1/x10), Formigas (roster), abas futuras bloqueadas e Configuracoes.\n- Layout responsivo desktop (sidebar) e mobile (bottom sheet). 35 unit + 4 e2e (desktop + mobile) verdes.",
-    "### F07 - 2026-11-27 23:17 - DONE\n- Save/Load versionado (lz-string + base64 + checksum FNV-1a + backup + migracoes), autosave 10s/visibility/beforeunload, export/import/reset.\n- Progresso offline (idle + 50% EMA ondas, limite 8h+Despensa, protecao relogio negativo, larvas), modal Bem-vinda de volta e RewardProvider no-op.\n- 41 testes unitarios + 5 e2e verdes. Marco v0.1-mvp atingido."
+    "### F07 - 2026-11-27 23:17 - DONE\n- Save/Load versionado (lz-string + base64 + checksum FNV-1a + backup + migracoes), autosave 10s/visibility/beforeunload, export/import/reset.\n- Progresso offline (idle + 50% EMA ondas, limite 8h+Despensa, protecao relogio negativo, larvas), modal Bem-vinda de volta e RewardProvider no-op.\n- 41 testes unitarios + 5 e2e verdes. Marco v0.1-mvp atingido.",
+    "### F08 - 2026-11-27 23:39 - DONE\n- Formigas 6-8 (Tecela, Formiga-Bala, Correicao) e evolucoes Nv25/Nv50 para todas as 8 formigas + re-especializacao por 50 Gemas.\n- Biomas 2-5 (Floresta, Deserto, Pantano, Cidade) com mapas 16x16, paletas, mecanicas ambientais e 20 novos inimigos/chefes com tracos.\n- Habilidades Frenesi (w30) e Chamado da Colonia (w75), transicao automatica de bioma com banner e texturas por bioma em cache.\n- 45 testes unitarios + 6 e2e (screenshots dos 5 biomas) verdes."
   ]
 }

@@ -18,12 +18,15 @@ export interface SerializedAnt {
   level: number;
   prio: Priority;
   spent: string;
+  branch1?: 'A' | 'B';
+  branch2?: '1' | '2';
 }
 
 export interface SerializedState {
   seed: number;
   rng: number;
   tick: number;
+  biomeId?: string;
   food: string;
   waveFoodEma: string;
   pheromone: string;
@@ -89,7 +92,10 @@ export function serializeState(state: GameState, nowMs: number): string {
       level: a.level,
       prio: a.prio,
       spent: a.spent.toString(),
+      branch1: a.branch1,
+      branch2: a.branch2,
     })),
+    biomeId: state.biomeId,
     nextId: state.nextId,
     speed: state.speed,
     kills: state.kills,
@@ -147,11 +153,14 @@ export function deserializeState(
           hp: antHp(antDefMap[a.def]!.hp, Math.max(1, a.level)),
           prio: a.prio ?? 'first',
           spent: D(a.spent ?? '0'),
+          branch1: a.branch1,
+          branch2: a.branch2,
         }))
     : [];
 
   const state: GameState = {
     ...base,
+    biomeId: typeof d.biomeId === 'string' ? d.biomeId : base.biomeId,
     rng: typeof d.rng === 'number' ? d.rng : base.rng,
     tick: typeof d.tick === 'number' ? d.tick : 0,
     food: D(d.food ?? base.food),

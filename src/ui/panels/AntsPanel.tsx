@@ -19,6 +19,7 @@ export function AntsPanel({ sim }: { sim: Simulation }) {
               {a.blocker && <span>{t('role.blocker', { n: a.blockCount ?? 1 })}</span>}
               {a.aoe && <span>{t('role.aoe', { r: a.aoe })}</span>}
               {a.heal && <span>{t('role.healer', { n: a.heal.perSec })}</span>}
+              {a.summon && <span>{t('role.summon', { n: a.summon.count })}</span>}
             </div>
           </Panel>
         );

@@ -12,8 +12,9 @@ import { dictionary, locale, setLocale, t } from '../../src/i18n';
 describe('dados', () => {
   it('validam no zod e referencias existem', () => {
     expect(() => validateData()).not.toThrow();
-    expect(ANTS.length).toBe(5);
-    expect(ENEMIES.length).toBeGreaterThanOrEqual(7);
+    expect(ANTS.length).toBeGreaterThanOrEqual(8);
+    expect(ENEMIES.length).toBeGreaterThanOrEqual(27);
+    expect(BIOMES.length).toBeGreaterThanOrEqual(5);
   });
   it('mapa: construiveis nao tocam trilha nem rainha', () => {
     const b = getBiome('garden');

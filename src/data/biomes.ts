@@ -1,32 +1,18 @@
 import type { BiomeData } from './schemas';
 
-/** Biomas. F08 adiciona Floresta, Deserto, Pantano e Cidade. */
+/** Biomas 1-5 (GDD 4.3). */
 export const BIOMES: BiomeData[] = [
   {
     id: 'garden',
     size: 16,
     waves: [1, 50],
+    mechanic: 'none',
     palette: { tileA: 0x6fb04a, tileB: 0x62a342, path: 0xc9a46a, build: 0x8a6a3f, deco: 0x4f8f35, bg: 0x2f5d22 },
     queen: { x: 8, y: 8 },
     paths: [
-      [
-        { x: 0, y: 3 },
-        { x: 5, y: 3 },
-        { x: 5, y: 8 },
-        { x: 8, y: 8 },
-      ],
-      [
-        { x: 15, y: 3 },
-        { x: 11, y: 3 },
-        { x: 11, y: 8 },
-        { x: 8, y: 8 },
-      ],
-      [
-        { x: 4, y: 15 },
-        { x: 4, y: 11 },
-        { x: 8, y: 11 },
-        { x: 8, y: 8 },
-      ],
+      [{ x: 0, y: 3 }, { x: 5, y: 3 }, { x: 5, y: 8 }, { x: 8, y: 8 }],
+      [{ x: 15, y: 3 }, { x: 11, y: 3 }, { x: 11, y: 8 }, { x: 8, y: 8 }],
+      [{ x: 4, y: 15 }, { x: 4, y: 11 }, { x: 8, y: 11 }, { x: 8, y: 8 }],
     ],
     wavePool: [
       { id: 'termite_worker', weight: 10, fromWave: 1 },
@@ -38,5 +24,93 @@ export const BIOMES: BiomeData[] = [
     bossId: 'termite_king',
     milestoneBossId: 'mantis_king',
     escortId: 'termite_worker',
+  },
+  {
+    id: 'forest',
+    size: 16,
+    waves: [51, 100],
+    mechanic: 'fog',
+    palette: { tileA: 0x3b6e3c, tileB: 0x325e33, path: 0x7a5c3e, build: 0x5c462f, deco: 0x244726, bg: 0x162b17 },
+    queen: { x: 8, y: 8 },
+    paths: [
+      [{ x: 0, y: 8 }, { x: 4, y: 8 }, { x: 4, y: 5 }, { x: 8, y: 5 }, { x: 8, y: 8 }],
+      [{ x: 8, y: 0 }, { x: 8, y: 3 }, { x: 12, y: 3 }, { x: 12, y: 8 }, { x: 8, y: 8 }],
+      [{ x: 15, y: 13 }, { x: 10, y: 13 }, { x: 10, y: 10 }, { x: 8, y: 10 }, { x: 8, y: 8 }],
+    ],
+    wavePool: [
+      { id: 'jumping_spider', weight: 8, fromWave: 51 },
+      { id: 'wasp', weight: 5, fromWave: 51 },
+      { id: 'centipede', weight: 5, fromWave: 53 },
+      { id: 'rhino_beetle', weight: 3, fromWave: 56 },
+    ],
+    bossId: 'broodmother',
+    milestoneBossId: 'broodmother',
+    escortId: 'jumping_spider',
+  },
+  {
+    id: 'desert',
+    size: 16,
+    waves: [101, 150],
+    mechanic: 'heat',
+    palette: { tileA: 0xe2b86b, tileB: 0xd6a856, path: 0xb57c45, build: 0x996534, deco: 0x628c3a, bg: 0x5c3c18 },
+    queen: { x: 8, y: 8 },
+    paths: [
+      [{ x: 2, y: 0 }, { x: 2, y: 12 }, { x: 8, y: 12 }, { x: 8, y: 8 }],
+      [{ x: 15, y: 5 }, { x: 11, y: 5 }, { x: 11, y: 8 }, { x: 8, y: 8 }],
+      [{ x: 0, y: 10 }, { x: 5, y: 10 }, { x: 5, y: 8 }, { x: 8, y: 8 }],
+    ],
+    wavePool: [
+      { id: 'locust', weight: 8, fromWave: 101 },
+      { id: 'scorpion', weight: 6, fromWave: 101 },
+      { id: 'antlion', weight: 5, fromWave: 104 },
+      { id: 'scarab', weight: 4, fromWave: 107 },
+    ],
+    bossId: 'emperor_scorpion',
+    milestoneBossId: 'emperor_scorpion',
+    escortId: 'scorpion',
+  },
+  {
+    id: 'swamp',
+    size: 16,
+    waves: [151, 200],
+    mechanic: 'puddles',
+    palette: { tileA: 0x457a6b, tileB: 0x3b695c, path: 0x5d4b6e, build: 0x4b3b59, deco: 0x7c4dff, bg: 0x1d2b2b },
+    queen: { x: 8, y: 8 },
+    paths: [
+      [{ x: 0, y: 4 }, { x: 6, y: 4 }, { x: 6, y: 8 }, { x: 8, y: 8 }],
+      [{ x: 13, y: 0 }, { x: 13, y: 6 }, { x: 10, y: 6 }, { x: 10, y: 8 }, { x: 8, y: 8 }],
+      [{ x: 11, y: 15 }, { x: 11, y: 12 }, { x: 8, y: 12 }, { x: 8, y: 8 }],
+    ],
+    wavePool: [
+      { id: 'mosquito', weight: 8, fromWave: 151 },
+      { id: 'leech', weight: 6, fromWave: 151 },
+      { id: 'dragonfly', weight: 5, fromWave: 154 },
+      { id: 'snail', weight: 4, fromWave: 158 },
+    ],
+    bossId: 'colossal_toad',
+    milestoneBossId: 'colossal_toad',
+    escortId: 'leech',
+  },
+  {
+    id: 'city',
+    size: 16,
+    waves: [201, 250],
+    mechanic: 'stomp',
+    palette: { tileA: 0x737982, tileB: 0x656b73, path: 0x3f434a, build: 0x525861, deco: 0x00e5ff, bg: 0x1f2329 },
+    queen: { x: 8, y: 8 },
+    paths: [
+      [{ x: 0, y: 2 }, { x: 8, y: 2 }, { x: 8, y: 8 }],
+      [{ x: 15, y: 13 }, { x: 8, y: 13 }, { x: 8, y: 8 }],
+      [{ x: 0, y: 12 }, { x: 4, y: 12 }, { x: 4, y: 8 }, { x: 8, y: 8 }],
+    ],
+    wavePool: [
+      { id: 'cockroach', weight: 8, fromWave: 201 },
+      { id: 'rival_fire_ant', weight: 6, fromWave: 201 },
+      { id: 'moth', weight: 5, fromWave: 204 },
+      { id: 'pillbug', weight: 4, fromWave: 208 },
+    ],
+    bossId: 'robot_vacuum',
+    milestoneBossId: 'robot_vacuum',
+    escortId: 'cockroach',
   },
 ];

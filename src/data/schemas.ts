@@ -16,6 +16,7 @@ export const AntDefSchema = z.object({
   stun: z.number().positive().optional(),
   aoe: z.number().positive().optional(),
   heal: z.object({ perSec: z.number(), radius: z.number(), queenPerSec: z.number() }).optional(),
+  summon: z.object({ count: z.number().int().positive(), hp: z.number().positive(), damage: z.number().positive(), interval: z.number().positive() }).optional(),
   color: z.number().int(),
 });
 
@@ -38,6 +39,7 @@ export const BiomeSchema = z.object({
   id: z.string(),
   size: z.number().int().positive(),
   waves: z.tuple([z.number().int(), z.number().int()]),
+  mechanic: z.enum(['none', 'fog', 'heat', 'puddles', 'stomp']).optional(),
   palette: z.object({
     tileA: z.number().int(),
     tileB: z.number().int(),

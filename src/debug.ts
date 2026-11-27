@@ -13,4 +13,5 @@ export interface AbfDebug {
   stepTicks?: (n: number) => void;
   setView?: (v: ActiveView) => void;
   saveNow?: () => void;
+  jumpToWave?: (w: number) => void;
 }

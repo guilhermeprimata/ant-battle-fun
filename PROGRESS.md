@@ -13,8 +13,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F05 | Economia e camada idle | F04 | DONE | 2026-11-27 23:04 | 2026-11-27 23:09 |
 | F06 | UI/HUD (Preact) | F05 | DONE | 2026-11-27 23:09 | 2026-11-27 23:14 |
 | F07 | Save/Load e offline → **v0.1-mvp** | F06 | DONE | 2026-11-27 23:14 | 2026-11-27 23:17 |
-| F08 | Conteúdo V1 de defesa | F07 | IN_PROGRESS | 2026-11-27 23:17 |  |
-| F09 | Enxamear e Árvore de Pesquisa | F08 | TODO |  |  |
+| F08 | Conteúdo V1 de defesa | F07 | DONE | 2026-11-27 23:17 | 2026-11-27 23:39 |
+| F09 | Enxamear e Árvore de Pesquisa | F08 | IN_PROGRESS | 2026-11-27 23:39 |  |
 | F10 | Guerra de Hordas | F09 | TODO |  |  |
 | F11 | Rainhas, Gemas, Loja e Skins | F10 | TODO |  |  |
 | F12 | Missões, Conquistas e Estatísticas | F11 | TODO |  |  |
@@ -66,3 +66,9 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 - Save/Load versionado (lz-string + base64 + checksum FNV-1a + backup + migracoes), autosave 10s/visibility/beforeunload, export/import/reset.
 - Progresso offline (idle + 50% EMA ondas, limite 8h+Despensa, protecao relogio negativo, larvas), modal Bem-vinda de volta e RewardProvider no-op.
 - 41 testes unitarios + 5 e2e verdes. Marco v0.1-mvp atingido.
+
+### F08 - 2026-11-27 23:39 - DONE
+- Formigas 6-8 (Tecela, Formiga-Bala, Correicao) e evolucoes Nv25/Nv50 para todas as 8 formigas + re-especializacao por 50 Gemas.
+- Biomas 2-5 (Floresta, Deserto, Pantano, Cidade) com mapas 16x16, paletas, mecanicas ambientais e 20 novos inimigos/chefes com tracos.
+- Habilidades Frenesi (w30) e Chamado da Colonia (w75), transicao automatica de bioma com banner e texturas por bioma em cache.
+- 45 testes unitarios + 6 e2e (screenshots dos 5 biomas) verdes.
