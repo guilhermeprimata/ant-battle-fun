@@ -30,6 +30,18 @@ test('combate F04: joga 60s em modo acelerado e abre seletor de tile', async ({ 
   const panel = page.getByTestId('tile-panel');
   await expect(panel).toBeVisible();
   await panel.getByRole('button', { name: /Soldada/ }).click();
+  // concede comida e evolui a Soldada via UI
+  await page.evaluate(() => {
+    const dbg = (window as unknown as {
+      __abf: { debug: { selectTile: (t: { x: number; y: number }) => void; sim: { state: { food: { add: (n: number) => unknown } } } } };
+    }).__abf.debug;
+    const st = dbg.sim.state as unknown as { food: { add: (n: number) => typeof st.food } };
+    st.food = st.food.add(500);
+    dbg.selectTile({ x: 4, y: 4 });
+  });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: /\+1/ }).click();
+  await expect(panel).toContainText('Nível 2');
 
   // simula 60s de jogo acelerado (1200 ticks) colocando reforcos e tentando chuva de acido
   const stats = await page.evaluate(() => {
@@ -76,9 +88,20 @@ test('combate F04: joga 60s em modo acelerado e abre seletor de tile', async ({ 
   await page.getByRole('button', { name: 'Colônia' }).click();
   const col = page.getByTestId('colony-panel');
   await expect(col).toBeVisible();
-  await col.getByRole('button', { name: /Ninho das Operárias/ }).click();
-  await page.waitForTimeout(400);
+  await col.getByRole('button').filter({ hasText: '25' }).first().click();
+  await page.waitForTimeout(300);
   await page.screenshot({ path: 'tests/e2e/__screenshots__/colony.png' });
+
+  // abre configuracoes e volta para defesa
+  await page.getByRole('button', { name: 'Configurações' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: '✕' }).click();
+
+  // viewport mobile (390x844)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Defesa' }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'tests/e2e/__screenshots__/mobile.png' });
   expect(errors).toEqual([]);
 });
 

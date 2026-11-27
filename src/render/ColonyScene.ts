@@ -71,8 +71,8 @@ export class ColonyScene extends Phaser.Scene {
 
   private centerCamera(): void {
     const cam = this.cameras.main;
-    cam.centerOn(0, 20);
-    const zoom = Phaser.Math.Clamp(Math.min(cam.width / 620, cam.height / 440), 0.65, 1.6);
+    cam.centerOn(0, 40);
+    const zoom = Phaser.Math.Clamp(Math.min(cam.width / 720, cam.height / 520), 0.55, 1.45);
     cam.setZoom(zoom);
   }
 

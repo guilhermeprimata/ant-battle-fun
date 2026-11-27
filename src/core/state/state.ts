@@ -8,6 +8,8 @@ export function createInitialState(seed = 1): GameState {
     rng: seed >>> 0,
     tick: 0,
     food: D(BALANCE.startFood),
+    pheromone: D(0),
+    gems: 0,
     larvae: BALANCE.startLarvae,
     larvaeMax: BALANCE.startLarvae,
     larvaTimer: 0,
@@ -31,6 +33,15 @@ export function createInitialState(seed = 1): GameState {
     speed: 1,
     kills: 0,
     energy: 0,
+    settings: {
+      locale: 'pt-BR',
+      musicVol: 0.6,
+      sfxVol: 0.7,
+      notation: 'suffix',
+      reduceMotion: false,
+      uiScale: 100,
+      colorblind: false,
+    },
   };
 }
 

@@ -10,6 +10,16 @@ export type TargetMode = 'ground' | 'air' | 'both';
 export type Priority = 'first' | 'strongest' | 'weakest' | 'air';
 export type ChamberId = 'workers' | 'fungus' | 'nursery' | 'pantry' | 'barracks' | 'throne';
 
+export interface GameSettings {
+  locale: 'pt-BR' | 'en-US' | 'es-ES' | 'zh-CN' | 'ru-RU';
+  musicVol: number;
+  sfxVol: number;
+  notation: 'suffix' | 'scientific';
+  reduceMotion: boolean;
+  uiScale: number;
+  colorblind: boolean;
+}
+
 export interface AntDef {
   id: string;
   cost: number;
@@ -131,6 +141,8 @@ export interface GameState {
   rng: number;
   tick: number;
   food: Decimal;
+  pheromone: Decimal;
+  gems: number;
   larvae: number;
   larvaeMax: number;
   larvaTimer: number;
@@ -156,6 +168,7 @@ export interface GameState {
   kills: number;
   /** energia da Rainha (0-100) */
   energy: number;
+  settings: GameSettings;
 }
 
 export type SimEvent =

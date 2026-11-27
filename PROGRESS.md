@@ -11,8 +11,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F03 | Renderização isométrica e arte procedural | F02 | DONE | 2026-11-27 22:51 | 2026-11-27 22:55 |
 | F04 | Combate de defesa (MVP) | F03 | DONE | 2026-11-27 22:55 | 2026-11-27 23:04 |
 | F05 | Economia e camada idle | F04 | DONE | 2026-11-27 23:04 | 2026-11-27 23:09 |
-| F06 | UI/HUD (Preact) | F05 | IN_PROGRESS | 2026-11-27 23:09 |  |
-| F07 | Save/Load e offline → **v0.1-mvp** | F06 | TODO |  |  |
+| F06 | UI/HUD (Preact) | F05 | DONE | 2026-11-27 23:09 | 2026-11-27 23:14 |
+| F07 | Save/Load e offline → **v0.1-mvp** | F06 | IN_PROGRESS | 2026-11-27 23:14 |  |
 | F08 | Conteúdo V1 de defesa | F07 | TODO |  |  |
 | F09 | Enxamear e Árvore de Pesquisa | F08 | TODO |  |  |
 | F10 | Guerra de Hordas | F09 | TODO |  |  |
@@ -55,3 +55,9 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 - Economia idle: 6 camaras (Ninho, Fungos, Bercario, Despensa, Quartel, Trono), operarias geram Comida/s, larvas regeneram a cada 20s ate o limite.
 - Migalhas clicaveis (8% chance, 6s TTL), upgrades x1/x10/xMax ate 1e300, pipeline de modificadores (core/economy/modifiers.ts).
 - Cena ColonyScene em corte isometrico com operarias andando. 35 testes unitarios + 4 e2e verdes.
+
+### F06 - 2026-11-27 23:14 - DONE
+- Design system leve (styles.css, Icon SVG, Button/Panel/ProgressBar/ResourceCounter/Modal/BottomSheet).
+- HUD com recursos animados, barra da Rainha, bioma/onda, velocidade/pausa e Chuva de Acido com anel radial.
+- Abas Defesa, Colonia (x1/x10), Formigas (roster), abas futuras bloqueadas e Configuracoes.
+- Layout responsivo desktop (sidebar) e mobile (bottom sheet). 35 unit + 4 e2e (desktop + mobile) verdes.
