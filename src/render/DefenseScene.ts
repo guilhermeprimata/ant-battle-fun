@@ -77,6 +77,9 @@ export class DefenseScene extends Phaser.Scene {
       const chosen = qLang && LOCALES.includes(qLang) ? qLang : detectBrowserLocale();
       init.settings.locale = chosen;
       setLocale(chosen);
+      if (params.has('tutorial') || (!params.has('reset') && !params.has('demo') && !this.stress)) {
+        init.tutorialActive = true;
+      }
       this.sim = new Simulation(world, init);
       if (params.get('demo') !== '0' && !this.stress) this.setupDemo();
     }

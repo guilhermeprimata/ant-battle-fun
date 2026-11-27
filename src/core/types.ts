@@ -242,6 +242,10 @@ export interface GameState {
   eventLastSeen: Record<string, string>;
   eventClaimedMilestones: Record<string, number[]>;
   eventShopBought: Record<string, string[]>;
+  tutorialActive: boolean;
+  tutorialStep: number;
+  tutorialSkipped: boolean;
+  tutorialFlags: Record<string, boolean>;
   gems: number;
   larvae: number;
   larvaeMax: number;

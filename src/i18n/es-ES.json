@@ -519,6 +519,27 @@
   "event.bossNote": "Jefe temático cada 25 oleadas (+80 monedas)",
   "event.timeskip2h": "Salto Temporal (2h offline)",
 
+  "tut.title": "Tutorial",
+  "tut.skip": "Omitir",
+  "tut.next": "Siguiente",
+  "tut.start": "¡Defender el Hormiguero!",
+  "tut.cutscene.0.title": "Un Jardín Pacífico…",
+  "tut.cutscene.0.body": "La colonia de la Reina Formosa prosperaba bajo el sol matutino.",
+  "tut.cutscene.1.title": "¡Invasión de Termitas!",
+  "tut.cutscene.1.body": "¡Termitas y plagas invadieron los caminos por nuestro banquete!",
+  "tut.cutscene.2.title": "¡A las Armas, Hormigas!",
+  "tut.cutscene.2.body": "¡Coloca tus tropas, haz crecer la colonia y protege a la Reina!",
+  "tut.step.place_soldier": "Toca una casilla marrón y coloca una Soldado.",
+  "tut.step.clear_wave_1": "Derrota a todos los enemigos para completar la Oleada 1.",
+  "tut.step.collect_crumb": "Pulsa una miga brillante en el mapa (o llega a la oleada 4).",
+  "tut.step.place_and_upgrade": "Coloca una Escupidora de Ácido y mejora una hormiga.",
+  "tut.step.buy_worker": "Abre la pestaña Colonia y contrata tu primera Obrera.",
+  "tut.step.boss_wave_10": "¡Enfrenta al jefe de la Oleada 10 y usa Lluvia Ácida!",
+  "tut.tip_evo": "¡Tu hormiga llegó al Nv 25! Selecciónala para evolucionar.",
+  "tut.tip_war": "¡Guerra de Hordas desbloqueada! Abre Guerra para retar rivales.",
+  "tut.tip_swarm": "¡Llegaste a la Oleada 60! Abre Investigación para Enjambrar.",
+  "tut.tip_shop": "¡Tienes Gemas! Visita la Tienda para aspectos y Reinas.",
+
   "enemies.count.one": "{count} enemigo",
   "enemies.count.other": "{count} enemigos"
 }

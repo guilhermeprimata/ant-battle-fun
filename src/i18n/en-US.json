@@ -519,6 +519,27 @@
   "event.bossNote": "Themed boss every 25 waves (+80 currency)",
   "event.timeskip2h": "Time Skip (2h offline)",
 
+  "tut.title": "Tutorial",
+  "tut.skip": "Skip",
+  "tut.next": "Next",
+  "tut.start": "Defend the Anthill!",
+  "tut.cutscene.0.title": "A Peaceful Garden…",
+  "tut.cutscene.0.body": "Queen Formosa's colony thrived under the morning sun.",
+  "tut.cutscene.1.title": "Termite Invasion!",
+  "tut.cutscene.1.body": "Termites and pests stormed the trails after our royal feast!",
+  "tut.cutscene.2.title": "To Arms, Ants!",
+  "tut.cutscene.2.body": "Deploy your squad, grow the colony, and protect the Queen!",
+  "tut.step.place_soldier": "Tap a brown tile and place a Soldier Ant.",
+  "tut.step.clear_wave_1": "Defeat all enemies to clear Wave 1.",
+  "tut.step.collect_crumb": "Click a glowing crumb on the map (or reach wave 4).",
+  "tut.step.place_and_upgrade": "Place an Acid Spitter and upgrade any ant.",
+  "tut.step.buy_worker": "Open the Colony tab and hire your first Worker.",
+  "tut.step.boss_wave_10": "Face the Wave 10 Boss and unleash Acid Rain!",
+  "tut.tip_evo": "Your ant reached Lv 25! Select it to pick an Evolution.",
+  "tut.tip_war": "Horde War unlocked! Open the War tab to challenge rivals.",
+  "tut.tip_swarm": "Wave 60 reached! Open Research to Swarm for Pheromone.",
+  "tut.tip_shop": "You have Gems! Visit the rotating Shop for skins & Queens.",
+
   "enemies.count.one": "{count} enemy",
   "enemies.count.other": "{count} enemies"
 }

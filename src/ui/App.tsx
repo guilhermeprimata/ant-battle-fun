@@ -13,6 +13,7 @@ import type { Simulation } from '../core/sim/simulation';
 import type { Pt } from '../core/types';
 import { Icon } from './components/Icon';
 import { BottomSheet, Button, Modal, ProgressBar, ResourceCounter } from './components/Primitives';
+import { TutorialOverlay } from './components/TutorialOverlay';
 import { AntsPanel } from './panels/AntsPanel';
 import { ColonyPanel } from './panels/ColonyPanel';
 import { DefensePanel } from './panels/DefensePanel';
@@ -389,6 +390,7 @@ export function App() {
 
       {showSettings && sim && <SettingsModal sim={sim} onClose={() => setShowSettings(false)} onMutate={mutate} />}
       {showEvent && sim && <EventModal sim={sim} onClose={() => setShowEvent(false)} onMutate={mutate} />}
+      {sim && <TutorialOverlay sim={sim} onMutate={mutate} />}
       {offlineReport && sim && (
         <Modal title={t('offline.title')} onClose={() => setOfflineReport(null)}>
           <span>{t('offline.elapsed', { time: formatDuration(offlineReport.cappedSec) })}</span>

@@ -519,6 +519,27 @@
   "event.bossNote": "Chefe temático a cada 25 ondas (+80 moedas)",
   "event.timeskip2h": "Salto Temporal (2h offline)",
 
+  "tut.title": "Tutorial",
+  "tut.skip": "Pular",
+  "tut.next": "Próximo",
+  "tut.start": "Defender o Formigueiro!",
+  "tut.cutscene.0.title": "Um Jardim Pacífico…",
+  "tut.cutscene.0.body": "A colônia da Rainha Formosa prosperava sob o sol da manhã.",
+  "tut.cutscene.1.title": "Invasão dos Cupins!",
+  "tut.cutscene.1.body": "Cupins e pragas cercaram as trilhas em busca do nosso banquete!",
+  "tut.cutscene.2.title": "Às Armas, Formigas!",
+  "tut.cutscene.2.body": "Posicione suas tropas, construa a colônia e proteja a Rainha!",
+  "tut.step.place_soldier": "Toque num tile marrom e posicione uma Soldada.",
+  "tut.step.clear_wave_1": "Derrote todos os inimigos para concluir a Onda 1.",
+  "tut.step.collect_crumb": "Clique numa migalha brilhante caída no mapa (ou avance até a onda 4).",
+  "tut.step.place_and_upgrade": "Posicione uma Atiradora de Ácido e evolua uma formiga.",
+  "tut.step.buy_worker": "Abra a aba Colônia e contrate sua primeira Operária.",
+  "tut.step.boss_wave_10": "Enfrente o chefe da Onda 10 e use a Chuva de Ácido!",
+  "tut.tip_evo": "Sua formiga atingiu Nv 25! Selecione-a para escolher uma Evolução.",
+  "tut.tip_war": "Guerra de Hordas liberada! Abra a aba Guerra para desafiar rivais.",
+  "tut.tip_swarm": "Você chegou à Onda 60! Abra Pesquisa para Enxamear e ganhar Ferômon.",
+  "tut.tip_shop": "Você tem Gemas! Visite a Loja rotativa para skins e Rainhas.",
+
   "enemies.count.one": "{count} inimigo",
   "enemies.count.other": "{count} inimigos"
 }

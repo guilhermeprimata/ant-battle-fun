@@ -519,6 +519,27 @@
   "event.bossNote": "每25波出现节日首领（+80活动币）",
   "event.timeskip2h": "时间跳跃（2小时离线）",
 
+  "tut.title": "新手教程",
+  "tut.skip": "跳过",
+  "tut.next": "下一步",
+  "tut.start": "保卫蚁巢！",
+  "tut.cutscene.0.title": "宁静的花园…",
+  "tut.cutscene.0.body": "宝岛蚁后的蚁群在晨光下欣欣向荣。",
+  "tut.cutscene.1.title": "白蚁入侵！",
+  "tut.cutscene.1.body": "白蚁与害虫大举入侵，直逼皇家粮仓！",
+  "tut.cutscene.2.title": "全军出击！",
+  "tut.cutscene.2.body": "部署蚂蚁部队、建设蚁巢并守护蚁后！",
+  "tut.step.place_soldier": "点击棕色格子并部署一只兵蚁。",
+  "tut.step.clear_wave_1": "击败所有敌人以通过第 1 波。",
+  "tut.step.collect_crumb": "点击地图上闪亮的碎屑（或推进到第4波）。",
+  "tut.step.place_and_upgrade": "部署一只喷酸蚁并升级任意蚂蚁。",
+  "tut.step.buy_worker": "打开蚁巢页面并招募第一只工蚁。",
+  "tut.step.boss_wave_10": "迎战第 10 波首领并施放酸雨！",
+  "tut.tip_evo": "蚂蚁已达 25 级！点击它选择进化分支。",
+  "tut.tip_war": "军团战已解锁！前往战争页面挑战对手。",
+  "tut.tip_swarm": "已达第 60 波！打开科研即可分群获取信息素。",
+  "tut.tip_shop": "宝石充足！快去商店逛逛皮肤与蚁后吧。",
+
   "enemies.count.one": "{count} 个敌人",
   "enemies.count.other": "{count} 个敌人"
 }

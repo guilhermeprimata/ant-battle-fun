@@ -22,7 +22,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F14 | i18n completo (5 idiomas) → **v1.0** | F13 | DONE | 2026-11-27 00:08 | 2026-11-27 00:14 |
 | F15 | Eventos sazonais | F14 | DONE | 2026-11-27 00:14 | 2026-11-27 00:18 |
 | F16 | Conteúdo máximo | F15 | DONE | 2026-11-27 00:18 | 2026-11-27 00:26 |
-| F17 | Tutorial / FTUE | F16 | TODO |  |  |
+| F17 | Tutorial / FTUE | F16 | DONE | 2026-11-27 00:26 | 2026-11-27 00:33 |
 | F18 | Balanceamento por simulação | F17 | TODO |  |  |
 | F19 | Polimento, acessibilidade e performance | F18 | TODO |  |  |
 | F20 | PWA, build e deploy → **v1.1** | F19 | TODO |  |  |
@@ -116,3 +116,9 @@ Iniciando conteudo maximo (formigas 9-12, Selva, Abismo Infinito com mutadores, 
 
 ### F16 - 2026-11-27 00:26 - DONE
 Formigas 9-12 com evolucoes, Bioma Selva (251-300 + Imperatriz + 5 rivais), Abismo Infinito (301+ com 6 mutadores), contra-ataques de rivais, 84 skins e i18n completo (494 chaves). 65 unit + 13 e2e OK.
+
+### F17 - 2026-11-27 00:26 - IN_PROGRESS
+Iniciando tutorial FTUE declarativo, cutscene de 3 quadros e dicas contextuais.
+
+### F17 - 2026-11-27 00:33 - DONE
+Engine declarativa de tutorial FTUE, cutscene 3 quadros, dicas contextuais, botao pular e retomada exata apos reload. 66 unit + 14 e2e OK.

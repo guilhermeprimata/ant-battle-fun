@@ -79,6 +79,10 @@ export interface SerializedState {
   eventLastSeen?: Record<string, string>;
   eventClaimedMilestones?: Record<string, number[]>;
   eventShopBought?: Record<string, string[]>;
+  tutorialActive?: boolean;
+  tutorialStep?: number;
+  tutorialSkipped?: boolean;
+  tutorialFlags?: Record<string, boolean>;
   gems: number;
   larvae: number;
   larvaTimer: number;
@@ -166,6 +170,10 @@ export function serializeState(state: GameState, nowMs: number): string {
     eventLastSeen: { ...state.eventLastSeen },
     eventClaimedMilestones: Object.fromEntries(Object.entries(state.eventClaimedMilestones).map(([k, v]) => [k, [...v]])),
     eventShopBought: Object.fromEntries(Object.entries(state.eventShopBought).map(([k, v]) => [k, [...v]])),
+    tutorialActive: state.tutorialActive,
+    tutorialStep: state.tutorialStep,
+    tutorialSkipped: state.tutorialSkipped,
+    tutorialFlags: { ...state.tutorialFlags },
     gems: state.gems,
     larvae: state.larvae,
     larvaTimer: state.larvaTimer,
@@ -309,6 +317,10 @@ export function deserializeState(
       ? Object.fromEntries(Object.entries(d.eventClaimedMilestones).map(([k, v]) => [k, [...v]]))
       : {},
     eventShopBought: d.eventShopBought ? Object.fromEntries(Object.entries(d.eventShopBought).map(([k, v]) => [k, [...v]])) : {},
+    tutorialActive: !!d.tutorialActive,
+    tutorialStep: typeof d.tutorialStep === 'number' ? d.tutorialStep : 0,
+    tutorialSkipped: !!d.tutorialSkipped,
+    tutorialFlags: d.tutorialFlags ? { ...d.tutorialFlags } : {},
     gems: typeof d.gems === 'number' ? d.gems : 0,
     larvae: typeof d.larvae === 'number' ? d.larvae : base.larvae,
     larvaTimer: typeof d.larvaTimer === 'number' ? d.larvaTimer : 0,
