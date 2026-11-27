@@ -455,6 +455,17 @@
   "stats.crumbs": "Собрано крошек",
   "stats.byEnemy": "Убийства по врагам",
 
+  "event.lunar.name": "Лунный Новый год",
+  "event.easter.name": "Садовая Пасха",
+  "event.junina.name": "Фестиваль костров",
+  "event.summer.name": "Летний фестиваль",
+  "event.halloween.name": "Жуткий Хэллоуин",
+  "event.christmas.name": "Снежное Рождество",
+  "event.sub.track": "Шкала наград (10)",
+  "event.sub.shop": "Магазин события",
+  "event.bossNote": "Босс события каждые 25 волн (+80 монет)",
+  "event.timeskip2h": "Прыжок во времени (2ч офлайн)",
+
   "enemies.count.one": "{count} враг",
   "enemies.count.few": "{count} врага",
   "enemies.count.many": "{count} врагов",

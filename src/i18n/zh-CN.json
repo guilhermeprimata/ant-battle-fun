@@ -455,6 +455,17 @@
   "stats.crumbs": "收集碎屑",
   "stats.byEnemy": "敌人击杀榜",
 
+  "event.lunar.name": "新春庆典",
+  "event.easter.name": "花园复活节",
+  "event.junina.name": "篝火狂欢节",
+  "event.summer.name": "盛夏狂欢",
+  "event.halloween.name": "万圣惊魂夜",
+  "event.christmas.name": "冰雪圣诞节",
+  "event.sub.track": "奖励进度（10阶）",
+  "event.sub.shop": "活动商店",
+  "event.bossNote": "每25波出现节日首领（+80活动币）",
+  "event.timeskip2h": "时间跳跃（2小时离线）",
+
   "enemies.count.one": "{count} 个敌人",
   "enemies.count.other": "{count} 个敌人"
 }

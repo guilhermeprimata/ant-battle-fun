@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { BALANCE } from '../data/balance';
+import { EVENT_MAP } from '../data/events';
 import type { OfflineReport } from '../core/offline/offline';
 import { formatDuration, formatNumber } from '../i18n/format';
 import { locale, t } from '../i18n';
@@ -15,6 +16,7 @@ import { BottomSheet, Button, Modal, ProgressBar, ResourceCounter } from './comp
 import { AntsPanel } from './panels/AntsPanel';
 import { ColonyPanel } from './panels/ColonyPanel';
 import { DefensePanel } from './panels/DefensePanel';
+import { EventModal } from './panels/EventModal';
 import { achievementLabel, MissionsPanel } from './panels/MissionsPanel';
 import { QueensPanel } from './panels/QueensPanel';
 import { ResearchPanel } from './panels/ResearchPanel';
@@ -59,6 +61,7 @@ function RadialRing({ pct }: { pct: number }) {
 export function App() {
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showEvent, setShowEvent] = useState(false);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(() => sceneBus.pendingOffline);
   const [biomeBanner, setBiomeBanner] = useState<string | null>(null);
   const [swarmBanner, setSwarmBanner] = useState<string | null>(null);
@@ -198,6 +201,15 @@ export function App() {
             <span class="abf-pill">
               {t(`biome.${s.biomeId}`)} · {t('hud.wave', { n: s.wave })}
             </span>
+            {s.activeEventId && EVENT_MAP[s.activeEventId] && (
+              <Button
+                size="sm"
+                variant="accent"
+                onClick={() => setShowEvent(true)}
+              >
+                {EVENT_MAP[s.activeEventId]!.currencyIcon} {t(`event.${s.activeEventId}.name`)} ({s.eventCurrency[s.activeEventId] ?? 0})
+              </Button>
+            )}
 
             <div class="abf-hud-controls">
               {s.farm && (
@@ -366,6 +378,7 @@ export function App() {
       </nav>
 
       {showSettings && sim && <SettingsModal sim={sim} onClose={() => setShowSettings(false)} onMutate={mutate} />}
+      {showEvent && sim && <EventModal sim={sim} onClose={() => setShowEvent(false)} onMutate={mutate} />}
       {offlineReport && sim && (
         <Modal title={t('offline.title')} onClose={() => setOfflineReport(null)}>
           <span>{t('offline.elapsed', { time: formatDuration(offlineReport.cappedSec) })}</span>

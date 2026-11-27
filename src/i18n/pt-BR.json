@@ -455,6 +455,17 @@
   "stats.crumbs": "Migalhas coletadas",
   "stats.byEnemy": "Abates por inimigo",
 
+  "event.lunar.name": "Ano Novo Lunar",
+  "event.easter.name": "Páscoa do Jardim",
+  "event.junina.name": "Festa Junina",
+  "event.summer.name": "Festival de Verão",
+  "event.halloween.name": "Halloween Assombrado",
+  "event.christmas.name": "Natal Congelado",
+  "event.sub.track": "Trilha (10 Marcos)",
+  "event.sub.shop": "Loja do Evento",
+  "event.bossNote": "Chefe temático a cada 25 ondas (+80 moedas)",
+  "event.timeskip2h": "Salto Temporal (2h offline)",
+
   "enemies.count.one": "{count} inimigo",
   "enemies.count.other": "{count} inimigos"
 }

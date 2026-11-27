@@ -455,6 +455,17 @@
   "stats.crumbs": "Crumbs collected",
   "stats.byEnemy": "Kills by enemy",
 
+  "event.lunar.name": "Lunar New Year",
+  "event.easter.name": "Garden Easter",
+  "event.junina.name": "Bonfire Festival",
+  "event.summer.name": "Summer Splash",
+  "event.halloween.name": "Spooky Halloween",
+  "event.christmas.name": "Frosty Christmas",
+  "event.sub.track": "Reward Track (10)",
+  "event.sub.shop": "Event Shop",
+  "event.bossNote": "Themed boss every 25 waves (+80 currency)",
+  "event.timeskip2h": "Time Skip (2h offline)",
+
   "enemies.count.one": "{count} enemy",
   "enemies.count.other": "{count} enemies"
 }

@@ -236,6 +236,12 @@ export interface GameState {
   unlockedAchievements: string[];
   loginDay: string;
   loginStreak: number;
+  activeEventId: string;
+  eventCurrency: Record<string, number>;
+  eventProgress: Record<string, number>;
+  eventLastSeen: Record<string, string>;
+  eventClaimedMilestones: Record<string, number[]>;
+  eventShopBought: Record<string, string[]>;
   gems: number;
   larvae: number;
   larvaeMax: number;

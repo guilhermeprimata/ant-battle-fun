@@ -3,8 +3,10 @@ import { audioMixer } from '../audio/mixer';
 import { musicPlayer } from '../audio/music';
 import { playSfx } from '../audio/sfx';
 import { D } from '../core/math/decimal';
+import { syncSeasonalEvent } from '../core/events/events';
 import { ensureDailyMissions } from '../core/missions/missions';
 import { applyOfflineProgress, type OfflineReport } from '../core/offline/offline';
+import { EVENT_MAP } from '../data/events';
 import { Simulation } from '../core/sim/simulation';
 import { createInitialState } from '../core/state/state';
 import type { Enemy, Pt } from '../core/types';
@@ -79,7 +81,9 @@ export class DefenseScene extends Phaser.Scene {
       if (params.get('demo') !== '0' && !this.stress) this.setupDemo();
     }
 
-    ensureDailyMissions(this.sim.state, new Date().toISOString().slice(0, 10));
+    const todayIso = new Date().toISOString().slice(0, 10);
+    ensureDailyMissions(this.sim.state, todayIso);
+    syncSeasonalEvent(this.sim.state, todayIso, params.get('event'));
     audioMixer.setMusicVol(this.sim.state.settings.musicVol);
     audioMixer.setSfxVol(this.sim.state.settings.sfxVol);
     musicPlayer.setContext(this.sim.state.biomeId, false);
@@ -230,6 +234,8 @@ export class DefenseScene extends Phaser.Scene {
         const key = path.has(k) ? `${pfx}tile:path` : build.has(k) ? `${pfx}tile:build` : `${pfx}tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
         const p = toScreen(x, y);
         const img = this.add.image(p.x, p.y, key).setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK)).setDepth(-1e6 + p.y);
+        const ev = EVENT_MAP[this.sim.state.activeEventId];
+        if (ev) img.setTint(ev.tintHex);
         this.mapObjs.push(img);
         const nearQueen = Math.abs(x - biome.queen.x) + Math.abs(y - biome.queen.y) < 3;
         if (!path.has(k) && !build.has(k) && !nearQueen && rng.next() < 0.14) {

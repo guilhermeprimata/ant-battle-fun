@@ -20,7 +20,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F12 | Missões, Conquistas e Estatísticas | F11 | DONE | 2026-11-27 23:58 | 2026-11-27 00:06 |
 | F13 | Áudio procedural | F12 | DONE | 2026-11-27 00:06 | 2026-11-27 00:08 |
 | F14 | i18n completo (5 idiomas) → **v1.0** | F13 | DONE | 2026-11-27 00:08 | 2026-11-27 00:14 |
-| F15 | Eventos sazonais | F14 | TODO |  |  |
+| F15 | Eventos sazonais | F14 | DONE | 2026-11-27 00:14 | 2026-11-27 00:18 |
 | F16 | Conteúdo máximo | F15 | TODO |  |  |
 | F17 | Tutorial / FTUE | F16 | TODO |  |  |
 | F18 | Balanceamento por simulação | F17 | TODO |  |  |
@@ -104,3 +104,9 @@ Iniciando internacionalizacao completa (en-US, es-ES, zh-CN, ru-RU), i18n:check 
 
 ### F14 - 2026-11-27 00:14 - DONE
 Traducao completa de 431 chaves em 5 idiomas (pt-BR, en-US, es-ES, zh-CN, ru-RU), i18n:check --strict verde, deteccao automatica e screenshots nos 5 idiomas. 60 unit + 11 e2e OK. Tag v1.0.
+
+### F15 - 2026-11-27 00:14 - IN_PROGRESS
+Iniciando eventos sazonais (calendario, Computus, Lunar 2026-2035, trilha, loja e rainhas de evento).
+
+### F15 - 2026-11-27 00:18 - DONE
+6 eventos sazonais (Lunar 2026-2035, Pascoa Computus, Junina, Verao, Halloween, Natal virada de ano), moeda com conversao 10:1 apos 7d, trilha 10 marcos, loja, chefe a cada 25 ondas e reskin ?event=. 62 unit + 12 e2e OK.

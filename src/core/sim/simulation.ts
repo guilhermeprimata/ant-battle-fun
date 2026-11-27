@@ -18,6 +18,7 @@ import {
   mitigation,
 } from '../math/formulas';
 import { Rng } from '../math/rng';
+import { grantEventCurrency } from '../events/events';
 import { evaluateAchievements, recordMissionProgress } from '../missions/missions';
 import { canSwarm, grossPheromone, previewSwarmPheromone, startWaveAfterSwarm } from '../prestige/prestige';
 import { buyResearchNode, researchLevel } from '../research/research';
@@ -621,6 +622,9 @@ export class Simulation {
     const s = this.state;
     const rng = new Rng(s.rng);
     s.spawnQueue = generateWave(this.cfg, s.wave, enemiesInWave(s.wave), rng);
+    if (s.activeEventId && s.wave % 25 === 0 && !s.spawnQueue.some((q) => q.boss)) {
+      s.spawnQueue.push({ def: this.cfg.bossId, delay: 8, boss: true });
+    }
     s.rng = rng.state;
     s.waveActive = true;
     s.waveTime = 0;
@@ -1202,6 +1206,9 @@ export class Simulation {
         if (e.boss) {
           s.stats.bossesKilled++;
           recordMissionProgress(s, 'bosses', 1);
+          if (s.activeEventId) grantEventCurrency(s, s.wave % 25 === 0 ? 80 : 25);
+        } else if (s.activeEventId) {
+          grantEventCurrency(s, 1);
         }
         if (e.boss && !s.bossFirstKills.includes(s.wave)) {
           s.bossFirstKills.push(s.wave);

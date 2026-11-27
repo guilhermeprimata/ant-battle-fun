@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Simulation } from '../core/sim/simulation';
+import { EVENT_MAP } from '../data/events';
 import { QUEEN_MAP } from '../data/queens';
 import { formatNumber } from '../i18n/format';
 import { FRAMES, TextureFactory } from './TextureFactory';
@@ -316,6 +317,8 @@ export class WorldView {
           ent.sprite.setTint(0xffe066);
         } else if (e.slowT > 0) {
           ent.sprite.setTint(0x70d6ff);
+        } else if (s.activeEventId && EVENT_MAP[s.activeEventId]) {
+          ent.sprite.setTint(EVENT_MAP[s.activeEventId]!.tintHex);
         } else {
           ent.sprite.clearTint();
         }

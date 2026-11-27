@@ -455,6 +455,17 @@
   "stats.crumbs": "Migas recogidas",
   "stats.byEnemy": "Bajas por enemigo",
 
+  "event.lunar.name": "Año Nuevo Lunar",
+  "event.easter.name": "Pascua del Jardín",
+  "event.junina.name": "Fiesta de San Juan",
+  "event.summer.name": "Festival de Verano",
+  "event.halloween.name": "Halloween Embrujado",
+  "event.christmas.name": "Navidad Helada",
+  "event.sub.track": "Ruta de Recompensas (10)",
+  "event.sub.shop": "Tienda del Evento",
+  "event.bossNote": "Jefe temático cada 25 oleadas (+80 monedas)",
+  "event.timeskip2h": "Salto Temporal (2h offline)",
+
   "enemies.count.one": "{count} enemigo",
   "enemies.count.other": "{count} enemigos"
 }

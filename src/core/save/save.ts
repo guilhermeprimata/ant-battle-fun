@@ -73,6 +73,11 @@ export interface SerializedState {
   unlockedAchievements?: string[];
   loginDay?: string;
   loginStreak?: number;
+  eventCurrency?: Record<string, number>;
+  eventProgress?: Record<string, number>;
+  eventLastSeen?: Record<string, string>;
+  eventClaimedMilestones?: Record<string, number[]>;
+  eventShopBought?: Record<string, string[]>;
   gems: number;
   larvae: number;
   larvaTimer: number;
@@ -154,6 +159,11 @@ export function serializeState(state: GameState, nowMs: number): string {
     unlockedAchievements: [...state.unlockedAchievements],
     loginDay: state.loginDay,
     loginStreak: state.loginStreak,
+    eventCurrency: { ...state.eventCurrency },
+    eventProgress: { ...state.eventProgress },
+    eventLastSeen: { ...state.eventLastSeen },
+    eventClaimedMilestones: Object.fromEntries(Object.entries(state.eventClaimedMilestones).map(([k, v]) => [k, [...v]])),
+    eventShopBought: Object.fromEntries(Object.entries(state.eventShopBought).map(([k, v]) => [k, [...v]])),
     gems: state.gems,
     larvae: state.larvae,
     larvaTimer: state.larvaTimer,
@@ -288,6 +298,14 @@ export function deserializeState(
     unlockedAchievements: Array.isArray(d.unlockedAchievements) ? [...d.unlockedAchievements] : [],
     loginDay: typeof d.loginDay === 'string' ? d.loginDay : '',
     loginStreak: typeof d.loginStreak === 'number' ? d.loginStreak : 0,
+    activeEventId: '',
+    eventCurrency: d.eventCurrency ? { ...d.eventCurrency } : {},
+    eventProgress: d.eventProgress ? { ...d.eventProgress } : {},
+    eventLastSeen: d.eventLastSeen ? { ...d.eventLastSeen } : {},
+    eventClaimedMilestones: d.eventClaimedMilestones
+      ? Object.fromEntries(Object.entries(d.eventClaimedMilestones).map(([k, v]) => [k, [...v]]))
+      : {},
+    eventShopBought: d.eventShopBought ? Object.fromEntries(Object.entries(d.eventShopBought).map(([k, v]) => [k, [...v]])) : {},
     gems: typeof d.gems === 'number' ? d.gems : 0,
     larvae: typeof d.larvae === 'number' ? d.larvae : base.larvae,
     larvaTimer: typeof d.larvaTimer === 'number' ? d.larvaTimer : 0,
