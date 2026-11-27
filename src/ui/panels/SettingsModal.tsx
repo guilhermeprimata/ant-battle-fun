@@ -14,6 +14,7 @@ export function SettingsModal({ sim, onClose, onMutate }: { sim: Simulation; onC
   const [saveText, setSaveText] = useState('');
   const [showImport, setShowImport] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showCredits, setShowCredits] = useState(false);
 
   const handleExport = async () => {
     const code = exportSave(sim.state, Date.now());
@@ -153,6 +154,21 @@ export function SettingsModal({ sim, onClose, onMutate }: { sim: Simulation; onC
       </label>
 
       <label class="abf-row">
+        <span>{t('settings.quality')}</span>
+        <select
+          value={st.quality ?? 'high'}
+          onChange={(e) => {
+            st.quality = (e.target as HTMLSelectElement).value as 'low' | 'med' | 'high';
+            onMutate();
+          }}
+        >
+          <option value="low">{t('settings.quality.low')}</option>
+          <option value="med">{t('settings.quality.med')}</option>
+          <option value="high">{t('settings.quality.high')}</option>
+        </select>
+      </label>
+
+      <label class="abf-row">
         <span>{t('settings.colorblind')}</span>
         <input
           type="checkbox"
@@ -181,7 +197,19 @@ export function SettingsModal({ sim, onClose, onMutate }: { sim: Simulation; onC
         <Button size="sm" variant="danger" onClick={handleReset}>
           {t('settings.reset')}
         </Button>
+        <Button size="sm" onClick={() => setShowCredits(!showCredits)}>
+          {t('settings.credits')}
+        </Button>
       </div>
+      <span class="abf-muted" style={{ fontSize: '0.78em' }}>
+        {t('shortcuts.hint')}
+      </span>
+      {showCredits && (
+        <div class="abf-panel" data-testid="credits-box">
+          <strong>Ant Battle &amp; Fun</strong>
+          <span class="abf-muted">{t('credits.body')}</span>
+        </div>
+      )}
 
       {(saveText || showImport) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

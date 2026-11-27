@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { Simulation } from '../core/sim/simulation';
 import { EVENT_MAP } from '../data/events';
 import { QUEEN_MAP } from '../data/queens';
+import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { FRAMES, TextureFactory } from './TextureFactory';
 import { toScreen } from './iso';
@@ -36,6 +37,8 @@ export class WorldView {
   private stompGfx: Phaser.GameObjects.Graphics;
   private crumbs = new Map<number, { sprite: Phaser.GameObjects.Image; seen: number }>();
   private crumbPool: Phaser.GameObjects.Image[] = [];
+  private quoteTimer = 0;
+  private quoteText: Phaser.GameObjects.Text | null = null;
 
   constructor(
     private scene: Phaser.Scene,
@@ -48,16 +51,30 @@ export class WorldView {
     this.stompGfx = scene.add.graphics().setDepth(1e6 + 20);
 
     sim.on((e) => {
+      const rm = this.sim.state.settings.reduceMotion;
+      const qual = this.sim.state.settings.quality ?? 'high';
       if (e.t === 'attack') {
         this.projectile(e.fromX, e.fromY, e.toX, e.toY, e.ant);
+        if (!rm && qual !== 'low') {
+          const antEnt = this.ants.get(e.ant);
+          if (antEnt) {
+            this.scene.tweens.add({ targets: antEnt.sprite, scaleX: 1.15, scaleY: 0.88, duration: 70, yoyo: true });
+          }
+        }
         if (e.aoe) this.ringFx(e.toX, e.toY, e.aoe * 32, 0xff7722);
       } else if (e.t === 'enemyHit') {
         const ent = this.enemies.get(e.id);
         if (ent) ent.flashT = 80;
-        this.floatDmg(e.x, e.y, formatNumber(e.damage, 'suffix'));
+        if (qual !== 'low') this.floatDmg(e.x, e.y, formatNumber(e.damage, 'suffix'));
       } else if (e.t === 'enemyKilled') {
         const color = (this.sim.cfg.enemyDefs[e.def] as unknown as { color?: number })?.color ?? 0xffffff;
-        this.deathPop(e.x, e.y, color, e.boss ? 10 : 5);
+        const pCount = qual === 'low' ? 0 : qual === 'med' ? (e.boss ? 6 : 3) : e.boss ? 12 : 5;
+        if (pCount > 0) this.deathPop(e.x, e.y, color, pCount);
+        if (e.boss && !rm) this.scene.cameras.main.shake(180, 0.004);
+      } else if (e.t === 'bossSpawned') {
+        if (!rm) this.scene.cameras.main.shake(220, 0.005);
+      } else if (e.t === 'queenDamaged') {
+        if (!rm) this.scene.cameras.main.shake(120, 0.003);
       } else if (e.t === 'heal') {
         this.ringFx(e.x, e.y, e.radius * 28, 0x62e877);
       } else if (e.t === 'ability' && e.kind === 'acidRain') {
@@ -286,6 +303,31 @@ export class WorldView {
       ent.seen = this.stamp;
     }
 
+    const cb = s.settings.colorblind;
+    const view = this.scene.cameras.main.worldView;
+    const pad = 96;
+
+    // balao de fala ocasional de formiga ociosa
+    this.quoteTimer += dtMs;
+    if (this.quoteTimer >= 12_000 && s.ants.length > 0 && !s.settings.reduceMotion) {
+      this.quoteTimer = 0;
+      const pick = s.ants[s.tick % s.ants.length]!;
+      const qp = toScreen(pick.x, pick.y);
+      const msg = t(`ant.${pick.def}.quote`);
+      if (!this.quoteText) {
+        this.quoteText = this.scene.add.text(0, 0, '', {
+          fontFamily: 'Nunito, sans-serif',
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#1b1104',
+          backgroundColor: '#ffe082',
+          padding: { x: 6, y: 3 },
+        });
+      }
+      this.quoteText.setText(msg).setPosition(qp.x, qp.y - 42).setOrigin(0.5).setDepth(1e7 + 20).setVisible(true).setAlpha(1);
+      this.scene.tweens.add({ targets: this.quoteText, alpha: 0, delay: 2000, duration: 600 });
+    }
+
     for (const e of s.enemies) {
       const def = e.def;
       let ent = this.enemies.get(e.id);
@@ -296,6 +338,14 @@ export class WorldView {
         ent.sprite.setPosition(p.x, p.y);
         ent.lastSx = p.x;
         this.enemies.set(e.id, ent);
+      }
+      const inView = p.x >= view.x - pad && p.x <= view.right + pad && p.y >= view.y - pad && p.y <= view.bottom + pad;
+      ent.sprite.setVisible(inView);
+      ent.shadow.setVisible(inView);
+      if (!inView) {
+        ent.hpBar.setVisible(false);
+        ent.seen = this.stamp;
+        continue;
       }
       const fly = this.sim.cfg.enemyDefs[def]?.flying ?? false;
       const lift = fly ? 18 + Math.sin(time / 120 + e.id) * 3 : 0;
@@ -314,9 +364,9 @@ export class WorldView {
       } else {
         ent.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
         if (e.stunT > 0) {
-          ent.sprite.setTint(0xffe066);
+          ent.sprite.setTint(cb ? 0xf0e442 : 0xffe066);
         } else if (e.slowT > 0) {
-          ent.sprite.setTint(0x70d6ff);
+          ent.sprite.setTint(cb ? 0x56b4e9 : 0x70d6ff);
         } else if (s.activeEventId && EVENT_MAP[s.activeEventId]) {
           ent.sprite.setTint(EVENT_MAP[s.activeEventId]!.tintHex);
         } else {
@@ -329,7 +379,8 @@ export class WorldView {
         const w = e.boss ? 44 : 26;
         ent.hpBar.setVisible(true).setPosition(nx, ny - (e.boss ? 28 : 18)).setDepth(p.y + 6);
         if (Math.abs(ratio - ent.lastHpRatio) > 0.02 || ent.lastHpRatio < 0) {
-          this.drawHpBar(ent.hpBar, ratio, w, e.boss ? 0xff4444 : 0xff7744);
+          const barCol = cb ? (e.boss ? 0xd55e00 : 0xe69f00) : e.boss ? 0xff4444 : 0xff7744;
+          this.drawHpBar(ent.hpBar, ratio, w, barCol);
           ent.lastHpRatio = ratio;
         }
       } else {

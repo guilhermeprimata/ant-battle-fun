@@ -18,6 +18,7 @@ export interface GameSettings {
   reduceMotion: boolean;
   uiScale: number;
   colorblind: boolean;
+  quality?: 'low' | 'med' | 'high';
 }
 
 export interface AntDef {

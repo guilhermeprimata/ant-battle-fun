@@ -24,7 +24,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F16 | Conteúdo máximo | F15 | DONE | 2026-11-27 00:18 | 2026-11-27 00:26 |
 | F17 | Tutorial / FTUE | F16 | DONE | 2026-11-27 00:26 | 2026-11-27 00:33 |
 | F18 | Balanceamento por simulação | F17 | DONE | 2026-11-27 00:33 | 2026-11-27 00:45 |
-| F19 | Polimento, acessibilidade e performance | F18 | TODO |  |  |
+| F19 | Polimento, acessibilidade e performance | F18 | DONE | 2026-11-27 00:45 | 2026-11-27 00:48 |
 | F20 | PWA, build e deploy → **v1.1** | F19 | TODO |  |  |
 | F21 | QA final e relatório → **v1.2** | F20 | TODO |  |  |
 
@@ -128,3 +128,9 @@ Iniciando simulador de balanceamento automatizado (scripts/balance-sim.ts) e rel
 
 ### F18 - 2026-11-27 00:45 - DONE
 Simulador scripts/balance-sim.ts + docs/BALANCE_REPORT.md. Todos os marcos dentro de +-25% do GDD 17 (w10 7.5m, evo25 20.8m, w50 52.9m, w60 97.8m, Rainha 9.2d) e dominancia <= 1.64x. 66 unit OK.
+
+### F19 - 2026-11-27 00:45 - IN_PROGRESS
+Iniciando polimento, juice, acessibilidade, atalhos, culling e tela de creditos.
+
+### F19 - 2026-11-27 00:48 - DONE
+Juice (squash/stretch, shake, baloes de fala), culling de camera, qualidade grafica, modo daltonico Okabe-Ito, atalhos (Espaco/1-3/Q/Esc), foco teclado e creditos. Stress 300 inimigos ~30.5 FPS em SwiftShader headless (software WebGL). 66 unit + 15 e2e OK.

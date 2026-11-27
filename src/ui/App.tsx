@@ -96,7 +96,30 @@ export function App() {
       setOfflineReport(sceneBus.pendingOffline);
       sceneBus.pendingOffline = null;
     }
-    return () => window.removeEventListener('resize', onResize);
+    const onKey = (ev: KeyboardEvent) => {
+      const tag = (ev.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const cur = getSim();
+      if (!cur) return;
+      if (ev.code === 'Space') {
+        ev.preventDefault();
+        cur.setSpeed(cur.state.speed === 0 ? 1 : 0);
+        uiTick.value++;
+      } else if (ev.key === '1' || ev.key === '2' || (ev.key === '3' && cur.modifiers().speed3Unlocked)) {
+        cur.setSpeed(Number(ev.key));
+        uiTick.value++;
+      } else if (ev.key === 'q' || ev.key === 'Q') {
+        if (cur.castAcidRain()) uiTick.value++;
+      } else if (ev.key === 'Escape') {
+        setShowSettings(false);
+        setShowEvent(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   void uiTick.value;
@@ -159,7 +182,7 @@ export function App() {
 
   return (
     <div
-      class={`abf-root ${reduceMotion ? 'reduce-motion' : ''}`}
+      class={`abf-root ${reduceMotion ? 'reduce-motion' : ''} ${s?.settings.colorblind ? 'colorblind' : ''}`}
       style={{ '--abf-scale': String(uiScale) } as Record<string, string>}
     >
       {/* HUD superior */}

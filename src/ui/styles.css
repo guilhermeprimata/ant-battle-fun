@@ -318,3 +318,19 @@
   transition: none !important;
   animation: none !important;
 }
+
+.colorblind {
+  --abf-accent: #e69f00;
+  --abf-accent-2: #56b4e9;
+  --abf-danger: #d55e00;
+  --abf-border: #56b4e9;
+}
+
+.abf-btn:focus-visible,
+.abf-tab:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--abf-gold);
+  outline-offset: 2px;
+}
