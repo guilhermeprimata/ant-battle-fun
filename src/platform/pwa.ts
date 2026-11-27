@@ -7,6 +7,8 @@ let waitingWorker: ServiceWorker | null = null;
 export function registerPwa(): void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   if (import.meta.env.DEV) return;
+  // evita registrar SW na raiz quando hospedado sob subcaminho de portal (/games/...)
+  if (window.location.pathname.startsWith('/games/')) return;
   const regNow = () => {
     navigator.serviceWorker
       .register('/sw.js')
