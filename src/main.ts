@@ -6,6 +6,7 @@ import { BootScene } from './render/BootScene';
 import { ColonyScene } from './render/ColonyScene';
 import { DefenseScene } from './render/DefenseScene';
 import { WarScene } from './render/WarScene';
+import { registerPwa } from './platform/pwa';
 import { App } from './ui/App';
 
 const game = new Phaser.Game({
@@ -20,3 +21,4 @@ const game = new Phaser.Game({
 
 const ui = document.getElementById('ui');
 if (ui) render(h(App, {}), ui);
+registerPwa();

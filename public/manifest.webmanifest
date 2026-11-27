@@ -1,0 +1,15 @@
+{
+  "name": "Ant Battle & Fun",
+  "short_name": "Ant Battle",
+  "description": "Tower Defense, Idle Colony & Horde War — 100% procedural & offline.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1d2b14",
+  "theme_color": "#3b6e2a",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

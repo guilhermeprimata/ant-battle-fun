@@ -25,7 +25,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F17 | Tutorial / FTUE | F16 | DONE | 2026-11-27 00:26 | 2026-11-27 00:33 |
 | F18 | Balanceamento por simulação | F17 | DONE | 2026-11-27 00:33 | 2026-11-27 00:45 |
 | F19 | Polimento, acessibilidade e performance | F18 | DONE | 2026-11-27 00:45 | 2026-11-27 00:48 |
-| F20 | PWA, build e deploy → **v1.1** | F19 | TODO |  |  |
+| F20 | PWA, build e deploy → **v1.1** | F19 | DONE | 2026-11-27 00:48 | 2026-11-27 01:10 |
 | F21 | QA final e relatório → **v1.2** | F20 | TODO |  |  |
 
 ## Log
@@ -134,3 +134,9 @@ Iniciando polimento, juice, acessibilidade, atalhos, culling e tela de creditos.
 
 ### F19 - 2026-11-27 00:48 - DONE
 Juice (squash/stretch, shake, baloes de fala), culling de camera, qualidade grafica, modo daltonico Okabe-Ito, atalhos (Espaco/1-3/Q/Esc), foco teclado e creditos. Stress 300 inimigos ~30.5 FPS em SwiftShader headless (software WebGL). 66 unit + 15 e2e OK.
+
+### F20 - 2026-11-27 00:48 - IN_PROGRESS
+Iniciando PWA, icones procedurais, otimizacao de build, _headers, README e verificacao wrangler.
+
+### F20 - 2026-11-27 01:10 - DONE
+Capa retro 70s/80s + refinamento 3D + paralaxe 5 camadas + TTFF <5s (docs/TTFF_ANALYSIS.md) + PWA offline (manifest, icones procedurais, dist/sw.js, _headers, README, bundle 495 kB gzip). Sub-tarefa deploy Cloudflare Pages marcada BLOCKED-USER (wrangler whoami sem autenticacao; rodar npx wrangler login). Tag v1.1.

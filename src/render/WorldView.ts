@@ -71,6 +71,23 @@ export class WorldView {
         const pCount = qual === 'low' ? 0 : qual === 'med' ? (e.boss ? 6 : 3) : e.boss ? 12 : 5;
         if (pCount > 0) this.deathPop(e.x, e.y, color, pCount);
         if (e.boss && !rm) this.scene.cameras.main.shake(180, 0.004);
+      } else if (e.t === 'antPlaced') {
+        const ant = this.sim.state.ants.find((a) => a.id === e.id);
+        if (ant && !rm) {
+          this.deathPop(ant.x, ant.y, 0xffd23f, 8);
+          this.ringFx(ant.x, ant.y, 44, 0xffd23f);
+        }
+      } else if (e.t === 'antUpgraded') {
+        const ant = this.sim.state.ants.find((a) => a.id === e.id);
+        if (ant && !rm) {
+          this.deathPop(ant.x, ant.y, 0x7df56c, 6);
+          this.floatDmg(ant.x, ant.y, `LV ${e.level}!`);
+        }
+      } else if (e.t === 'waveCleared') {
+        if (!rm) {
+          this.ringFx(this.sim.cfg.queen.x, this.sim.cfg.queen.y, 120, 0x7df56c);
+          this.floatDmg(this.sim.cfg.queen.x, this.sim.cfg.queen.y, `★ ${e.wave}!`);
+        }
       } else if (e.t === 'bossSpawned') {
         if (!rm) this.scene.cameras.main.shake(220, 0.005);
       } else if (e.t === 'queenDamaged') {
@@ -269,10 +286,11 @@ export class WorldView {
       let ent = this.ants.get(a.id);
       const evoTier = a.branch2 ? 2 : a.branch1 ? 1 : 0;
       const skinId = s.equippedSkins[a.def];
-      const baseKey = skinId
+      const desiredKey = skinId
         ? TextureFactory.ensureAntSkin(this.scene, a.def, skinId, evoTier)
         : `ant:${a.def}${evoTier > 0 ? `:e${evoTier}` : ''}`;
-      const tex = `${baseKey}:${Math.floor(time / 300 + a.id) % FRAMES}`;
+      const fIdx = Math.floor(time / 300 + a.id) % FRAMES;
+      const tex = this.scene.textures.exists(`${desiredKey}:${fIdx}`) ? `${desiredKey}:${fIdx}` : `ant:${a.def}:${fIdx}`;
       const p = toScreen(a.x, a.y);
       if (!ent) {
         ent = this.acquire(tex);

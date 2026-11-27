@@ -6,14 +6,16 @@ import { D } from '../core/math/decimal';
 import { syncSeasonalEvent } from '../core/events/events';
 import { ensureDailyMissions } from '../core/missions/missions';
 import { applyOfflineProgress, type OfflineReport } from '../core/offline/offline';
-import { EVENT_MAP } from '../data/events';
 import { Simulation } from '../core/sim/simulation';
 import { createInitialState } from '../core/state/state';
 import type { Enemy, Pt } from '../core/types';
+import { EVENT_MAP } from '../data/events';
 import { buildWorld, getBiome, pathTiles } from '../data/world';
 import { Rng } from '../core/math/rng';
 import { detectBrowserLocale, LOCALES, setLocale, type Locale } from '../i18n';
-import { loadFromStorage, saveToStorage } from '../platform/storage';
+import { recordHiscore } from '../platform/hiscores';
+import { clearStorage, loadFromStorage, saveToStorage } from '../platform/storage';
+import { ParallaxBackdrop } from './ParallaxBackdrop';
 import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
 import { WorldView } from './WorldView';
 import { TILE_H, TILE_THICK, depthOf, pickTile, toGrid, toScreen } from './iso';
@@ -32,21 +34,31 @@ export const sceneBus = {
   onOfflineReport: (_r: OfflineReport) => {},
   onBiomeBanner: (_biomeId: string) => {},
   onAchievement: (_id: string, _gems: number) => {},
+  onQueenDefeated: (_failedWave: number, _fellTo: number) => {},
+  startNewGame: (_withTutorial?: boolean) => {},
+  hasExistingSave: false,
+  showTitleInitially: false,
   pendingOffline: null as OfflineReport | null,
 };
 
 export class DefenseScene extends Phaser.Scene {
   sim!: Simulation;
   private view!: WorldView;
+  private backdrop!: ParallaxBackdrop;
   private mapObjs: Phaser.GameObjects.GameObject[] = [];
   private acc = 0;
   private saveAcc = 0;
   private hover!: Phaser.GameObjects.Graphics;
+  private guideGfx!: Phaser.GameObjects.Graphics;
+  private guideGhost!: Phaser.GameObjects.Image;
   private stress = false;
   private lastTap = 0;
   private dragMoved = false;
   private pinchDist = 0;
   private fpsSamples: number[] = [];
+  private secondaryBooted = false;
+  private colonyScene: ColonyScene | null = null;
+  private warScene: WarScene | null = null;
 
   constructor() {
     super('Defense');
@@ -57,11 +69,20 @@ export class DefenseScene extends Phaser.Scene {
     this.stress = params.has('stress');
 
     const loaded = !this.stress && !params.has('reset') ? loadFromStorage() : null;
+    sceneBus.hasExistingSave = Boolean(loaded);
+    // Tela inicial retro 70s/80s aparece no acesso limpo (/) ou via ?title=1; testes com ?reset=1/?stress=1/?event=/?lang= entram direto
+    sceneBus.showTitleInitially =
+      params.has('title') ||
+      (!params.has('reset') && !params.has('demo') && !params.has('stress') && !params.has('event') && !params.has('lang') && !params.has('tutorial'));
+
     const initialBiomeId = loaded ? loaded.state.biomeId : 'garden';
     const biome = getBiome(initialBiomeId);
     const world = buildWorld(initialBiomeId);
+
+    // Carregamento progressivo: gera apenas bioma ativo + entidades base sincronamente
     TextureFactory.generate(this, biome);
     this.cameras.main.setBackgroundColor(biome.palette.bg);
+    this.backdrop = new ParallaxBackdrop(this, biome.id);
 
     if (loaded) {
       const report = applyOfflineProgress(loaded.state, loaded.lastSavedAt, Date.now());
@@ -77,7 +98,8 @@ export class DefenseScene extends Phaser.Scene {
       const chosen = qLang && LOCALES.includes(qLang) ? qLang : detectBrowserLocale();
       init.settings.locale = chosen;
       setLocale(chosen);
-      if (params.has('tutorial') || (!params.has('reset') && !params.has('demo') && !this.stress)) {
+      // Onboarding diegetico sem modais bloqueantes por padrao; cutscene completa via ?tutorial=1
+      if (params.has('tutorial')) {
         init.tutorialActive = true;
       }
       this.sim = new Simulation(world, init);
@@ -90,76 +112,83 @@ export class DefenseScene extends Phaser.Scene {
     audioMixer.setMusicVol(this.sim.state.settings.musicVol);
     audioMixer.setSfxVol(this.sim.state.settings.sfxVol);
     musicPlayer.setContext(this.sim.state.biomeId, false);
+
     const unlockAudio = (): void => {
       if (audioMixer.init()) musicPlayer.start();
     };
-    window.addEventListener('pointerdown', unlockAudio, { once: true });
-    window.addEventListener('keydown', unlockAudio, { once: true });
+    window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
+    window.addEventListener('keydown', unlockAudio, { once: true, capture: true });
 
     this.drawMap(biome.id);
-    this.sim.on((e) => {
-      if (e.t === 'biomeChanged') {
-        const nb = getBiome(e.biomeId);
-        TextureFactory.generate(this, nb);
-        this.cameras.main.setBackgroundColor(nb.palette.bg);
-        this.drawMap(nb.id);
-        musicPlayer.setContext(nb.id, false);
-        sceneBus.onBiomeBanner(nb.id);
-        sceneBus.onTick();
-      } else if (e.t === 'achievementUnlocked') {
-        playSfx('achievement');
-        sceneBus.onAchievement(e.id, e.gems);
-        sceneBus.onTick();
-      } else if (e.t === 'antPlaced') playSfx('place');
-      else if (e.t === 'antUpgraded') playSfx('upgrade');
-      else if (e.t === 'antSold') playSfx('sell');
-      else if (e.t === 'attack') playSfx(e.aoe ? 'aoe' : 'attack');
-      else if (e.t === 'enemyKilled') playSfx('kill');
-      else if (e.t === 'crumbCollected') playSfx('crumb');
-      else if (e.t === 'ability') playSfx('ability');
-      else if (e.t === 'bossSpawned') {
-        playSfx('boss');
-        musicPlayer.setContext(this.sim.state.biomeId, true);
-      } else if (e.t === 'waveCleared') {
-        playSfx('waveClear');
-        musicPlayer.setContext(this.sim.state.biomeId, false);
-      } else if (e.t === 'queenDamaged') playSfx('queenHit');
-      else if (e.t === 'swarmed') playSfx('swarm');
-    });
+    this.wireSimEvents();
     this.view = new WorldView(this, this.sim);
     this.hover = this.add.graphics().setDepth(1e6);
+    this.guideGfx = this.add.graphics().setDepth(1e6 + 5);
+    this.guideGhost = this.add.image(0, 0, 'ant:soldier:0').setDepth(1e6 + 6).setAlpha(0.6).setVisible(false);
 
     this.setupCamera(biome.size);
     this.setupInput(biome.size);
-
     this.events.on('tileTapped', (t: Pt) => sceneBus.onTileTap(t));
 
-    this.scene.launch('Colony');
-    const colony = this.scene.get('Colony') as ColonyScene;
-    colony.setSimulation(this.sim);
-
-    this.scene.launch('War');
-    const war = this.scene.get('War') as WarScene;
+    // Carregamento progressivo assincrono de cenas secundarias (Colony, War) e texturas extras
     let activeWar: WarBattle | null = null;
     let activeWarFinish: (() => void) | undefined;
+    const ensureSecondaryScenes = (): void => {
+      if (this.secondaryBooted) return;
+      this.secondaryBooted = true;
+      this.scene.launch('Colony');
+      this.colonyScene = this.scene.get('Colony') as ColonyScene;
+      this.colonyScene.setSimulation(this.sim);
+      this.scene.launch('War');
+      this.warScene = this.scene.get('War') as WarScene;
+      if (activeWar) this.warScene.setBattle(activeWar, activeWarFinish);
+    };
+    setTimeout(() => {
+      if (this.sys?.isActive()) {
+        ensureSecondaryScenes();
+        TextureFactory.scheduleDeferred(this);
+      }
+    }, 60);
+
     sceneBus.setWarBattle = (b, onFinish) => {
+      ensureSecondaryScenes();
       activeWar = b;
       activeWarFinish = onFinish;
-      war.setBattle(b, onFinish);
+      this.warScene?.setBattle(b, onFinish);
     };
 
     const setView = (v: ActiveView): void => {
+      if (v !== 'defense') ensureSecondaryScenes();
       this.cameras.main.setVisible(v === 'defense');
       this.input.enabled = v === 'defense';
-      colony.cameras.main.setVisible(v === 'colony');
-      war.cameras.main.setVisible(v === 'war');
+      this.colonyScene?.cameras?.main?.setVisible(v === 'colony');
+      this.warScene?.cameras?.main?.setVisible(v === 'war');
       if (v === 'colony') this.scene.bringToTop('Colony');
       if (v === 'war') this.scene.bringToTop('War');
     };
     sceneBus.setView = setView;
 
+    sceneBus.startNewGame = (withTutorial = false) => {
+      clearStorage();
+      const fresh = createInitialState(1);
+      fresh.settings = { ...this.sim.state.settings };
+      fresh.tutorialActive = withTutorial;
+      fresh.waveGap = 1.6;
+      ensureDailyMissions(fresh, new Date().toISOString().slice(0, 10));
+      syncSeasonalEvent(fresh, new Date().toISOString().slice(0, 10), params.get('event'));
+      this.sim.state = fresh;
+      this.sim.setWorld(buildWorld('garden'));
+      sceneBus.hasExistingSave = false;
+      setView('defense');
+      playSfx('click');
+      sceneBus.onTick();
+    };
+
     const saveNow = (): void => {
-      if (!this.stress) saveToStorage(this.sim.state, Date.now());
+      if (!this.stress) {
+        saveToStorage(this.sim.state, Date.now());
+        recordHiscore(this.sim.state.maxWave, this.sim.state.kills, this.sim.state.territories.length);
+      }
     };
     const onVis = (): void => {
       const hidden = document.visibilityState === 'hidden';
@@ -201,6 +230,45 @@ export class DefenseScene extends Phaser.Scene {
     sceneBus.onTick();
   }
 
+  private wireSimEvents(): void {
+    this.sim.on((e) => {
+      if (e.t === 'biomeChanged') {
+        const nb = getBiome(e.biomeId);
+        TextureFactory.generate(this, nb);
+        this.cameras.main.setBackgroundColor(nb.palette.bg);
+        this.backdrop.setBiome(nb.id);
+        this.drawMap(nb.id);
+        musicPlayer.setContext(nb.id, false);
+        sceneBus.onBiomeBanner(nb.id);
+        sceneBus.onTick();
+      } else if (e.t === 'achievementUnlocked') {
+        playSfx('achievement');
+        sceneBus.onAchievement(e.id, e.gems);
+        sceneBus.onTick();
+      } else if (e.t === 'queenDefeated') {
+        playSfx('queenHit');
+        recordHiscore(this.sim.state.maxWave, this.sim.state.kills, this.sim.state.territories.length);
+        sceneBus.onQueenDefeated(this.sim.lastDefeatedWave, e.fellTo);
+        sceneBus.onTick();
+      } else if (e.t === 'antPlaced') playSfx('place');
+      else if (e.t === 'antUpgraded') playSfx('upgrade');
+      else if (e.t === 'antSold') playSfx('sell');
+      else if (e.t === 'attack') playSfx(e.aoe ? 'aoe' : 'attack');
+      else if (e.t === 'enemyKilled') playSfx('kill');
+      else if (e.t === 'crumbCollected') playSfx('crumb');
+      else if (e.t === 'ability') playSfx('ability');
+      else if (e.t === 'bossSpawned') {
+        playSfx('boss');
+        musicPlayer.setContext(this.sim.state.biomeId, true);
+      } else if (e.t === 'waveCleared') {
+        playSfx('waveClear');
+        musicPlayer.setContext(this.sim.state.biomeId, false);
+        recordHiscore(this.sim.state.maxWave, this.sim.state.kills, this.sim.state.territories.length);
+      } else if (e.t === 'queenDamaged') playSfx('queenHit');
+      else if (e.t === 'swarmed') playSfx('swarm');
+    });
+  }
+
   private setupDemo(): void {
     const s = this.sim.state;
     s.food = D(5000);
@@ -231,18 +299,34 @@ export class DefenseScene extends Phaser.Scene {
     const build = new Set(this.sim.cfg.buildable);
     const rng = new Rng(77 + biome.id.length * 13);
     const pfx = `${biome.id}:`;
+    const ev = EVENT_MAP[this.sim.state.activeEventId];
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const k = `${x},${y}`;
-        const key = path.has(k) ? `${pfx}tile:path` : build.has(k) ? `${pfx}tile:build` : `${pfx}tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
+        const key = path.has(k)
+          ? `${pfx}tile:path`
+          : build.has(k)
+            ? `${pfx}tile:build`
+            : `${pfx}tile:${(x * 7 + y * 13 + (x ^ y)) % TILE_VARIANTS}`;
         const p = toScreen(x, y);
-        const img = this.add.image(p.x, p.y, key).setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK)).setDepth(-1e6 + p.y);
-        const ev = EVENT_MAP[this.sim.state.activeEventId];
+        // sutil variacao de elevacao organica em tiles de vegetacao
+        const elev = !path.has(k) && !build.has(k) ? ((x * 5 + y * 11) % 3) - 1 : 0;
+        const img = this.add
+          .image(p.x, p.y + elev, key)
+          .setOrigin(0.5, TILE_H / 2 / (TILE_H + TILE_THICK))
+          .setDepth(-1e6 + p.y);
         if (ev) img.setTint(ev.tintHex);
         this.mapObjs.push(img);
+
         const nearQueen = Math.abs(x - biome.queen.x) + Math.abs(y - biome.queen.y) < 3;
-        if (!path.has(k) && !build.has(k) && !nearQueen && rng.next() < 0.14) {
-          const deco = this.add.image(p.x + (rng.next() - 0.5) * 16, p.y + 2, `${pfx}deco:${rng.pick(DECO_KINDS)}`).setOrigin(0.5, 0.95).setDepth(depthOf(p.y, 2));
+        if (!path.has(k) && !build.has(k) && !nearQueen && rng.next() < 0.24) {
+          const decoKind = rng.pick(DECO_KINDS);
+          const deco = this.add
+            .image(p.x + (rng.next() - 0.5) * 18, p.y + elev + 2, `${pfx}deco:${decoKind}`)
+            .setOrigin(0.5, 0.92)
+            .setScale(0.85 + rng.next() * 0.35)
+            .setFlipX(rng.next() < 0.5)
+            .setDepth(depthOf(p.y, 2));
           this.mapObjs.push(deco);
         }
       }
@@ -255,7 +339,10 @@ export class DefenseScene extends Phaser.Scene {
     cam.centerOn(c.x, c.y + 10);
     const fit = (w: number, h: number): number => Phaser.Math.Clamp(Math.min(w / 1100, h / 640), 0.6, 2);
     cam.setZoom(fit(cam.width, cam.height));
-    this.scale.on('resize', () => cam.setZoom(fit(this.scale.width, this.scale.height)));
+    this.scale.on('resize', () => {
+      cam.setZoom(fit(this.scale.width, this.scale.height));
+      this.backdrop.redrawSky();
+    });
   }
 
   private setupInput(size: number): void {
@@ -305,17 +392,45 @@ export class DefenseScene extends Phaser.Scene {
       }
       this.lastTap = now;
       const w = cam.getWorldPoint(p.x, p.y);
+      this.spawnTapRipple(w.x, w.y);
+
       // checa clique em migalha antes de abrir tile
       const g = toGrid(w.x, w.y + TILE_H / 2 - 6);
       for (const c of this.sim.state.crumbs) {
-        if (Math.hypot(c.x - g.x, c.y - g.y) <= 0.7) {
+        if (Math.hypot(c.x - g.x, c.y - g.y) <= 0.85) {
           this.sim.collectCrumb(c.id);
           sceneBus.onTick();
           return;
         }
       }
       const t = pickTile(w.x, w.y + TILE_H / 2 - 6, size);
-      if (t) this.events.emit('tileTapped', t);
+      if (t) {
+        // TTFF Onboarding Diegetico: 1o toque em tile construivel com 0 formigas posiciona Soldada em 1 clique!
+        const key = `${t.x},${t.y}`;
+        if (
+          this.sim.state.ants.length === 0 &&
+          !this.sim.state.tutorialActive &&
+          this.sim.cfg.buildable.includes(key) &&
+          this.sim.canPlaceAt(t.x, t.y, 'soldier')
+        ) {
+          this.sim.placeAnt(t.x, t.y, 'soldier');
+          this.sim.state.waveGap = Math.min(this.sim.state.waveGap, 0.35);
+          sceneBus.onTick();
+        }
+        this.events.emit('tileTapped', t);
+      }
+    });
+  }
+
+  private spawnTapRipple(wx: number, wy: number): void {
+    if (this.sim.state.settings.reduceMotion) return;
+    const ring = this.add.circle(wx, wy, 6).setStrokeStyle(2.5, 0xffe066, 0.9).setDepth(1e7);
+    this.tweens.add({
+      targets: ring,
+      scale: 3.2,
+      alpha: 0,
+      duration: 240,
+      onComplete: () => ring.destroy(),
     });
   }
 
@@ -325,7 +440,7 @@ export class DefenseScene extends Phaser.Scene {
     const p = toScreen(t.x, t.y);
     const k = `${t.x},${t.y}`;
     const ok = this.sim.cfg.buildable.includes(k) || this.sim.cfg.pathTiles.includes(k);
-    this.hover.lineStyle(2.5, ok ? 0xffffff : 0xff6a6a, 0.9);
+    this.hover.lineStyle(2.5, ok ? 0xffe066 : 0xff6a6a, 0.92);
     this.hover.strokePoints(
       [
         new Phaser.Math.Vector2(p.x, p.y - 16),
@@ -335,6 +450,42 @@ export class DefenseScene extends Phaser.Scene {
       ],
       true,
     );
+  }
+
+  /** Onboarding diegetico visual nos primeiros 3s: destaca o melhor tile tatico com anel pulsante + fantasma da Soldada. */
+  private updateDiegeticGuide(time: number): void {
+    this.guideGfx.clear();
+    const showFirstDeploy = this.sim.state.ants.length === 0 && !this.sim.state.tutorialActive && !this.stress;
+    if (!showFirstDeploy) {
+      this.guideGhost.setVisible(false);
+      return;
+    }
+    // escolhe o primeiro tile construivel proximo a trilha 0 (ex: 4,4)
+    const targetKey = this.sim.cfg.buildable.includes('4,4') ? '4,4' : this.sim.cfg.buildable[0];
+    if (!targetKey) {
+      this.guideGhost.setVisible(false);
+      return;
+    }
+    const [tx, ty] = targetKey.split(',').map(Number) as [number, number];
+    const p = toScreen(tx, ty);
+    const pulse = 0.5 + 0.5 * Math.sin(time / 180);
+    const bob = Math.sin(time / 160) * 6;
+
+    // anel alvo pulsante dourado no tile
+    this.guideGfx.lineStyle(3, 0xffd23f, 0.55 + pulse * 0.45);
+    this.guideGfx.strokeEllipse(p.x, p.y, 58 + pulse * 14, 30 + pulse * 7);
+    this.guideGfx.fillStyle(0xffd23f, 0.16 + pulse * 0.12);
+    this.guideGfx.fillEllipse(p.x, p.y, 48, 24);
+
+    // seta diegetica flutuante apontando para o tile (sem texto!)
+    const ay = p.y - 34 + bob;
+    this.guideGfx.fillStyle(0x1e130c, 0.95);
+    this.guideGfx.fillTriangle(p.x - 10, ay - 12, p.x + 10, ay - 12, p.x, ay + 2);
+    this.guideGfx.fillStyle(0xffd23f, 1);
+    this.guideGfx.fillTriangle(p.x - 7, ay - 10, p.x + 7, ay - 10, p.x, ay - 1);
+
+    // fantasma da Soldada pronto para 1-clique
+    this.guideGhost.setVisible(true).setPosition(p.x, p.y - 8).setAlpha(0.45 + pulse * 0.35);
   }
 
   private topUpStress(): void {
@@ -387,6 +538,8 @@ export class DefenseScene extends Phaser.Scene {
       this.saveAcc = 0;
       saveToStorage(this.sim.state, Date.now());
     }
+    this.backdrop.update(time, delta, this.sim.state.settings.reduceMotion, this.sim.state.settings.quality ?? 'high');
+    this.updateDiegeticGuide(time);
     this.view.update(time, delta);
     const fps = this.game.loop.actualFps;
     const abf = (window as unknown as AbfWin).__abf.debug;

@@ -7,12 +7,14 @@ import { EVENT_MAP } from '../data/events';
 import type { OfflineReport } from '../core/offline/offline';
 import { formatDuration, formatNumber } from '../i18n/format';
 import { locale, t } from '../i18n';
+import { applySwUpdate, swUpdateReady } from '../platform/pwa';
 import { rewardProvider } from '../platform/rewards';
 import { sceneBus } from '../render/DefenseScene';
 import type { Simulation } from '../core/sim/simulation';
 import type { Pt } from '../core/types';
 import { Icon } from './components/Icon';
 import { BottomSheet, Button, Modal, ProgressBar, ResourceCounter } from './components/Primitives';
+import { TitleScreen } from './components/TitleScreen';
 import { TutorialOverlay } from './components/TutorialOverlay';
 import { AntsPanel } from './panels/AntsPanel';
 import { ColonyPanel } from './panels/ColonyPanel';
@@ -59,7 +61,18 @@ function RadialRing({ pct }: { pct: number }) {
   );
 }
 
+function shouldShowTitleOnBoot(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return (
+    params.has('title') ||
+    (!params.has('reset') && !params.has('demo') && !params.has('stress') && !params.has('event') && !params.has('lang') && !params.has('tutorial'))
+  );
+}
+
 export function App() {
+  const [showTitle, setShowTitle] = useState(shouldShowTitleOnBoot);
+  const [defeatInfo, setDefeatInfo] = useState<{ failedWave: number; fellTo: number } | null>(null);
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showEvent, setShowEvent] = useState(false);
@@ -92,6 +105,10 @@ export function App() {
       setAchToast({ id, gems });
       setTimeout(() => setAchToast((cur) => (cur?.id === id ? null : cur)), 3500);
     };
+    sceneBus.onQueenDefeated = (failedWave, fellTo) => {
+      setDefeatInfo({ failedWave, fellTo });
+    };
+    if (sceneBus.showTitleInitially) setShowTitle(true);
     if (sceneBus.pendingOffline) {
       setOfflineReport(sceneBus.pendingOffline);
       sceneBus.pendingOffline = null;
@@ -110,6 +127,12 @@ export function App() {
         uiTick.value++;
       } else if (ev.key === 'q' || ev.key === 'Q') {
         if (cur.castAcidRain()) uiTick.value++;
+      } else if (ev.key === 'r' || ev.key === 'R') {
+        if (cur.state.farm) {
+          cur.retryWaveInstant();
+          setDefeatInfo(null);
+          uiTick.value++;
+        }
       } else if (ev.key === 'Escape') {
         setShowSettings(false);
         setShowEvent(false);
@@ -179,6 +202,30 @@ export function App() {
         />
       )
     ) : null;
+
+  if (showTitle) {
+    return (
+      <div
+        class={`abf-root ${reduceMotion ? 'reduce-motion' : ''} ${s?.settings.colorblind ? 'colorblind' : ''}`}
+        style={{ '--abf-scale': String(uiScale) } as Record<string, string>}
+      >
+        <TitleScreen
+          hasSave={sceneBus.hasExistingSave}
+          onPlay={() => {
+            setShowTitle(false);
+            mutate();
+          }}
+          onNewGame={(withTutorial = false) => {
+            sceneBus.startNewGame(withTutorial);
+            setShowTitle(false);
+            mutate();
+          }}
+          onOpenOptions={() => setShowSettings(true)}
+        />
+        {showSettings && sim && <SettingsModal sim={sim} onClose={() => setShowSettings(false)} onMutate={mutate} />}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -305,6 +352,31 @@ export function App() {
 
       {/* Area central: barra lateral no desktop / bottom sheet no mobile */}
       <div class="abf-main-area">
+        {defeatInfo && sim && (
+          <div class="abf-retry-bar" data-testid="quick-retry-bar">
+            <strong>💀 {t('retry.title', { n: defeatInfo.failedWave })}</strong>
+            <Button
+              size="sm"
+              variant="accent"
+              onClick={() => {
+                sim.retryWaveInstant(defeatInfo.failedWave);
+                setDefeatInfo(null);
+                mutate();
+              }}
+            >
+              ⚡ {t('retry.instant')}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setDefeatInfo(null);
+                mutate();
+              }}
+            >
+              🌾 {t('retry.farm', { n: defeatInfo.fellTo })}
+            </Button>
+          </div>
+        )}
         {biomeBanner && (
           <div
             style={{
@@ -414,6 +486,29 @@ export function App() {
       {showSettings && sim && <SettingsModal sim={sim} onClose={() => setShowSettings(false)} onMutate={mutate} />}
       {showEvent && sim && <EventModal sim={sim} onClose={() => setShowEvent(false)} onMutate={mutate} />}
       {sim && <TutorialOverlay sim={sim} onMutate={mutate} />}
+      {swUpdateReady.value && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '64px',
+            right: '14px',
+            pointerEvents: 'auto',
+            background: 'var(--abf-surface)',
+            border: '2px solid var(--abf-gold)',
+            borderRadius: '10px',
+            padding: '8px 12px',
+            zIndex: 60,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <span>{t('pwa.updateReady')}</span>
+          <Button size="sm" variant="accent" onClick={applySwUpdate}>
+            {t('pwa.reload')}
+          </Button>
+        </div>
+      )}
       {offlineReport && sim && (
         <Modal title={t('offline.title')} onClose={() => setOfflineReport(null)}>
           <span>{t('offline.elapsed', { time: formatDuration(offlineReport.cappedSec) })}</span>

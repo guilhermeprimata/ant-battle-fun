@@ -33,6 +33,7 @@ type Listener = (e: SimEvent) => void;
 export class Simulation {
   readonly dt = BALANCE.tickMs / 1000;
   events: SimEvent[] = [];
+  lastDefeatedWave = 1;
   private listeners: Listener[] = [];
   private cum: number[][] = [];
 
@@ -409,6 +410,28 @@ export class Simulation {
   advanceFromFarm(): void {
     this.state.farm = false;
     this.state.farmTimer = 0;
+  }
+
+  /** Loop de reinicio instantaneo (<300ms): restaura a Rainha e reinicia a onda imediatamente sem reload. */
+  retryWaveInstant(targetWave?: number): void {
+    const s = this.state;
+    const w = Math.max(1, targetWave ?? this.lastDefeatedWave);
+    s.wave = w;
+    s.farm = false;
+    s.farmTimer = 0;
+    s.enemies = [];
+    s.minions = [];
+    s.spawnQueue = [];
+    s.gooZones = [];
+    s.stompWarn = undefined;
+    s.waveActive = false;
+    s.waveGap = 0.25;
+    s.queenHp = s.queenMaxHp;
+    for (const a of s.ants) a.hp = this.maxAntHp(a);
+    const b = biomeForWave(s.wave);
+    if (b.id !== (this.cfg.biomeId ?? s.biomeId)) {
+      this.setWorld(buildWorld(b.id));
+    }
   }
 
   canCastAcidRain(): boolean {
@@ -852,6 +875,7 @@ export class Simulation {
 
   private queenFalls(): void {
     const s = this.state;
+    this.lastDefeatedWave = s.wave;
     if (s.counterAttackRivalId) {
       // perder contra-ataque suspende bonus do territorio por 1 hora (72000 ticks a 20Hz)
       s.suspendedTerritories[s.counterAttackRivalId] = s.tick + 72_000;
