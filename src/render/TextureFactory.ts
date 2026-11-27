@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Rng } from '../core/math/rng';
 import { ANTS } from '../data/ants';
 import { ENEMIES } from '../data/enemies';
+import { SKIN_MAP } from '../data/skins';
 import type { BiomeData } from '../data/schemas';
 import { TILE_H, TILE_THICK, TILE_W } from './iso';
 
@@ -104,6 +105,38 @@ export function drawAnt(g: G, cx: number, cy: number, color: number, phase: numb
     g.lineBetween(cx - 2, cy, cx - 2, cy - 15 * s);
     g.fillStyle(0xff4d4d, 1);
     g.fillTriangle(cx - 2, cy - 15 * s, cx + 9, cy - 12 * s, cx - 2, cy - 9 * s);
+  } else if (accessory === 'pirate') {
+    g.fillStyle(0x1b1b1b, 1);
+    g.fillEllipse(cx + 8 * s, cy - 7 * s, 16 * s, 7 * s);
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(cx + 8 * s, cy - 7 * s, 2);
+  } else if (accessory === 'shades') {
+    g.fillStyle(0x111111, 1);
+    g.fillRect(cx + 9 * s, cy - 5, 4, 4);
+    g.fillRect(cx + 9 * s, cy + 1, 4, 4);
+  } else if (accessory === 'scarf') {
+    g.fillStyle(0xff595e, 1);
+    g.fillRect(cx + 2 * s, cy - 5, 5, 10);
+  } else if (accessory === 'ninja') {
+    g.fillStyle(0x1f202e, 1);
+    g.fillRect(cx + 4 * s, cy - 5, 10, 10);
+    g.fillStyle(0xff4d4d, 1);
+    g.fillRect(cx + 5 * s, cy - 2, 8, 2);
+  } else if (accessory === 'tophat') {
+    g.fillStyle(0x1b1b1b, 1);
+    g.fillRect(cx + 4 * s, cy - 13 * s, 8 * s, 8 * s);
+    g.fillRect(cx + 2 * s, cy - 6 * s, 12 * s, 2.5 * s);
+    g.fillStyle(0xffd23f, 1);
+    g.fillRect(cx + 4 * s, cy - 8 * s, 8 * s, 2);
+  } else if (accessory === 'crown') {
+    crown(g, cx + 8 * s, cy - 5 * s);
+  } else if (accessory === 'halo') {
+    g.lineStyle(2, 0xffe66d, 1);
+    g.strokeEllipse(cx + 8 * s, cy - 10 * s, 12 * s, 4 * s);
+  } else if (accessory === 'horns') {
+    g.fillStyle(0xd90429, 1);
+    g.fillTriangle(cx + 6 * s, cy - 4, cx + 4 * s, cy - 12 * s, cx + 9 * s, cy - 5);
+    g.fillTriangle(cx + 10 * s, cy - 4, cx + 13 * s, cy - 12 * s, cx + 12 * s, cy - 5);
   }
 
   if (evoTier === 2) {
@@ -434,5 +467,21 @@ export class TextureFactory {
     }
 
     g.destroy();
+  }
+
+  /** Gera e armazena em cache variantes de skin sob demanda. */
+  static ensureAntSkin(scene: Phaser.Scene, antId: string, skinId: string, evoTier: number): string {
+    const keyBase = `ant:${antId}:sk_${skinId}:e${evoTier}`;
+    if (scene.textures.exists(`${keyBase}:0`)) return keyBase;
+    const sk = SKIN_MAP[skinId];
+    if (!sk) return `ant:${antId}${evoTier > 0 ? `:e${evoTier}` : ''}`;
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    for (let f = 0; f < FRAMES; f++) {
+      drawAnt(g, 32, 26, sk.color, f / FRAMES, 1, sk.accessory, evoTier);
+      g.generateTexture(`${keyBase}:${f}`, 64, 52);
+      g.clear();
+    }
+    g.destroy();
+    return keyBase;
   }
 }

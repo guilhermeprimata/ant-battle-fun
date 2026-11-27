@@ -1,4 +1,5 @@
 import { BALANCE } from '../../data/balance';
+import { QUEEN_MAP } from '../../data/queens';
 import { TROPHY_MAP } from '../../data/rivals';
 import { D, Decimal } from '../math/decimal';
 import { researchLevel } from '../research/research';
@@ -41,6 +42,9 @@ export interface Modifiers {
   warCostMult: number;
   trophySlots: number;
   rematchExtra: number;
+  desertImmune: boolean;
+  extraMinis: number;
+  offlineFoodMult: number;
 }
 
 /**
@@ -77,19 +81,28 @@ export function computeModifiers(state: GameState): Modifiers {
     else if (tr.stat === 'rate') tRate += tr.bonus;
   }
 
-  const foodResearch = (1 + 0.15 * r('eco_food')) * (1 + 0.1 * r('eco_inf_food')) * (1 + tFood);
+  // Aura da Rainha equipada
+  const aura = QUEEN_MAP[state.equippedQueen]?.aura;
+  const qFood = aura === 'food10' ? 1.1 : aura === 'killFood20' ? 1.2 : 1;
+  const qAcid = aura === 'acid15' ? 1.15 : 1;
+  const qAntHp = aura === 'antHp20' ? 1.2 : 1;
+  const qDmg = aura === 'nightDmg' ? 1.15 : aura === 'desertImmune' ? 1.1 : 1;
+  const qCrit = aura === 'crit10' ? 0.1 : 0;
+  const qWar = aura === 'war25' ? 1.25 : 1;
+
+  const foodResearch = (1 + 0.15 * r('eco_food')) * (1 + 0.1 * r('eco_inf_food')) * (1 + tFood) * qFood;
   const foodGlobal = D(foodResearch).mul(pheroBonus);
 
   const workerProd = D(1 + 0.08 * ch.fungus)
     .mul(1 + 0.2 * r('eco_workers'))
     .mul(territoryFood);
 
-  const dmgResearch = (1 + 0.1 * r('mil_dmg')) * (1 + 0.08 * r('mil_inf_dmg'));
+  const dmgResearch = (1 + 0.1 * r('mil_dmg')) * (1 + 0.08 * r('mil_inf_dmg')) * qDmg;
   const damageGlobal = D(1 + 0.02 * ch.throne).mul(dmgResearch).mul(pheroBonus);
 
   const hpInf = 1 + 0.08 * r('col_inf_hp');
   const queenHp = (1 + 0.1 * ch.throne) * (1 + 0.15 * r('col_queen_hp')) * hpInf * (1 + tHp);
-  const antHpMult = (1 + 0.1 * r('col_ant_hp')) * hpInf * (1 + tHp);
+  const antHpMult = (1 + 0.1 * r('col_ant_hp')) * hpInf * (1 + tHp) * qAntHp;
 
   const offlineCapSec = Math.min(
     BALANCE.maxOfflineCapSec,
@@ -103,12 +116,12 @@ export function computeModifiers(state: GameState): Modifiers {
     attackRate: (1 + 0.05 * r('mil_rate')) * (1 + tRate),
     rangeMult: 1 + 0.05 * r('mil_range'),
     levelCap: BALANCE.levelCapBase + r('mil_cap') * 25,
-    critChance: Math.min(0.75, 0.05 * r('mil_crit_chance')),
+    critChance: Math.min(0.75, 0.05 * r('mil_crit_chance') + qCrit),
     critMult: 2 + 0.25 * r('mil_crit_dmg'),
     bossDmgMult: 1 + 0.15 * r('mil_boss'),
     typeDmg: {
       physical: (1 + 0.12 * r('mil_phys')) * (1 + tPhys),
-      acid: (1 + 0.12 * r('mil_acid')) * (1 + tAcid),
+      acid: (1 + 0.12 * r('mil_acid')) * (1 + tAcid) * qAcid,
       fire: (1 + 0.12 * r('mil_fire')) * (1 + tFire),
       poison: 1,
     },
@@ -132,12 +145,15 @@ export function computeModifiers(state: GameState): Modifiers {
     speed3Unlocked: r('col_speed3') > 0,
     autoEvo: r('col_auto_evo') > 0,
     warSlots: ch.barracks + r('war_slots'),
-    warHpMult: (1 + 0.1 * r('war_hp')) * (1 + 0.08 * r('war_inf_power')),
-    warDmgMult: (1 + 0.1 * r('war_dmg')) * (1 + 0.08 * r('war_inf_power')),
+    warHpMult: (1 + 0.1 * r('war_hp')) * (1 + 0.08 * r('war_inf_power')) * qWar,
+    warDmgMult: (1 + 0.1 * r('war_dmg')) * (1 + 0.08 * r('war_inf_power')) * qWar,
     warEnergyMult: 1 + 0.2 * r('war_energy'),
     warCostMult: Math.max(0.4, 1 - 0.1 * r('war_cost')),
     trophySlots: 3 + r('war_trophy'),
     rematchExtra: r('war_rematch'),
+    desertImmune: aura === 'desertImmune',
+    extraMinis: aura === 'mini1' ? 1 : 0,
+    offlineFoodMult: aura === 'offline25' ? 1.25 : 1,
   };
 }
 

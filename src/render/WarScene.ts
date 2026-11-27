@@ -36,8 +36,9 @@ export class WarScene extends Phaser.Scene {
 
   private centerCamera(): void {
     const cam = this.cameras.main;
-    cam.centerOn(20, 0);
-    cam.setZoom(Phaser.Math.Clamp(Math.min(cam.width / 740, cam.height / 420), 0.55, 1.5));
+    const desktopOffset = cam.width >= 900 ? 110 : 0;
+    cam.centerOn(20 + desktopOffset, 0);
+    cam.setZoom(Phaser.Math.Clamp(Math.min((cam.width - desktopOffset * 2) / 680, cam.height / 420), 0.55, 1.35));
   }
 
   private drawField(): void {

@@ -28,7 +28,7 @@ export function applyOfflineProgress(state: GameState, lastSavedAt: number, nowM
 
   const idlePart = idleFoodPerSec(state, mods).mul(cappedSec);
   const wavePart = state.waveFoodEma.mul(cappedSec * mods.offlineWaveRatio).mul(mods.foodGlobal);
-  const foodGained = idlePart.add(wavePart);
+  const foodGained = idlePart.add(wavePart).mul(mods.offlineFoodMult);
   state.food = state.food.add(foodGained);
 
   let larvaeGained = 0;

@@ -3,9 +3,11 @@ import { ANTS } from './ants';
 import { BIOMES } from './biomes';
 import { CHAMBERS } from './chambers';
 import { ENEMIES } from './enemies';
+import { QUEENS } from './queens';
 import { RESEARCH_NODES } from './research';
 import { RIVALS } from './rivals';
-import { AntDefSchema, BiomeSchema, ChamberDefSchema, EnemyDefSchema, ResearchNodeSchema, RivalSchema, type BiomeData } from './schemas';
+import { SKINS } from './skins';
+import { AntDefSchema, BiomeSchema, ChamberDefSchema, EnemyDefSchema, QueenSchema, ResearchNodeSchema, RivalSchema, SkinSchema, type BiomeData } from './schemas';
 
 /** Tiles inteiros ocupados por uma trilha (segmentos alinhados aos eixos). */
 export function pathTiles(paths: Pt[][]): Set<string> {
@@ -70,6 +72,8 @@ export function validateData(): void {
     if (n.req && !rIds.has(n.req)) throw new Error(`pesquisa req invalida: ${n.req}`);
   });
   RIVALS.forEach((r) => RivalSchema.parse(r));
+  QUEENS.forEach((q) => QueenSchema.parse(q));
+  SKINS.forEach((s) => SkinSchema.parse(s));
   const ids = new Set(ENEMIES.map((e) => e.id));
   BIOMES.forEach((b) => {
     BiomeSchema.parse(b);

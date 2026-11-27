@@ -42,6 +42,16 @@ export interface SerializedState {
   hordePresets?: Record<string, number>[];
   rematchDay?: string;
   rematchCounts?: Record<string, number>;
+  bossFirstKills?: number[];
+  ownedQueens?: string[];
+  equippedQueen?: string;
+  ownedSkins?: string[];
+  equippedSkins?: Record<string, string>;
+  equippedTheme?: string;
+  equippedProjFx?: string;
+  shopDay?: string;
+  shopRefreshes?: number;
+  extraPresetOwned?: boolean;
   gems: number;
   larvae: number;
   larvaTimer: number;
@@ -101,6 +111,16 @@ export function serializeState(state: GameState, nowMs: number): string {
     hordePresets: state.hordePresets.map((p) => ({ ...p })),
     rematchDay: state.rematchDay,
     rematchCounts: { ...state.rematchCounts },
+    bossFirstKills: [...state.bossFirstKills],
+    ownedQueens: [...state.ownedQueens],
+    equippedQueen: state.equippedQueen,
+    ownedSkins: [...state.ownedSkins],
+    equippedSkins: { ...state.equippedSkins },
+    equippedTheme: state.equippedTheme,
+    equippedProjFx: state.equippedProjFx,
+    shopDay: state.shopDay,
+    shopRefreshes: state.shopRefreshes,
+    extraPresetOwned: state.extraPresetOwned,
     gems: state.gems,
     larvae: state.larvae,
     larvaTimer: state.larvaTimer,
@@ -202,6 +222,16 @@ export function deserializeState(
     hordePresets: Array.isArray(d.hordePresets) && d.hordePresets.length >= 3 ? d.hordePresets.map((p) => ({ ...p })) : [{}, {}, {}],
     rematchDay: typeof d.rematchDay === 'string' ? d.rematchDay : '',
     rematchCounts: d.rematchCounts ? { ...d.rematchCounts } : {},
+    bossFirstKills: Array.isArray(d.bossFirstKills) ? [...d.bossFirstKills] : [],
+    ownedQueens: Array.isArray(d.ownedQueens) && d.ownedQueens.length > 0 ? [...d.ownedQueens] : ['formosa'],
+    equippedQueen: typeof d.equippedQueen === 'string' ? d.equippedQueen : 'formosa',
+    ownedSkins: Array.isArray(d.ownedSkins) ? [...d.ownedSkins] : [],
+    equippedSkins: d.equippedSkins ? { ...d.equippedSkins } : {},
+    equippedTheme: typeof d.equippedTheme === 'string' ? d.equippedTheme : '',
+    equippedProjFx: typeof d.equippedProjFx === 'string' ? d.equippedProjFx : '',
+    shopDay: typeof d.shopDay === 'string' ? d.shopDay : '',
+    shopRefreshes: typeof d.shopRefreshes === 'number' ? d.shopRefreshes : 0,
+    extraPresetOwned: !!d.extraPresetOwned,
     gems: typeof d.gems === 'number' ? d.gems : 0,
     larvae: typeof d.larvae === 'number' ? d.larvae : base.larvae,
     larvaTimer: typeof d.larvaTimer === 'number' ? d.larvaTimer : 0,

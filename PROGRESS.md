@@ -16,8 +16,8 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F08 | Conteúdo V1 de defesa | F07 | DONE | 2026-11-27 23:17 | 2026-11-27 23:39 |
 | F09 | Enxamear e Árvore de Pesquisa | F08 | DONE | 2026-11-27 23:39 | 2026-11-27 23:45 |
 | F10 | Guerra de Hordas | F09 | DONE | 2026-11-27 23:45 | 2026-11-27 23:51 |
-| F11 | Rainhas, Gemas, Loja e Skins | F10 | IN_PROGRESS | 2026-11-27 23:51 |  |
-| F12 | Missões, Conquistas e Estatísticas | F11 | TODO |  |  |
+| F11 | Rainhas, Gemas, Loja e Skins | F10 | DONE | 2026-11-27 23:51 | 2026-11-27 23:58 |
+| F12 | Missões, Conquistas e Estatísticas | F11 | IN_PROGRESS | 2026-11-27 23:58 |  |
 | F13 | Áudio procedural | F12 | TODO |  |  |
 | F14 | i18n completo (5 idiomas) → **v1.0** | F13 | TODO |  |  |
 | F15 | Eventos sazonais | F14 | TODO |  |  |
@@ -83,3 +83,9 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 - Batalha deterministica em 3 faixas no core (WarBattle) + cena WarScene isometrica horizontal, 3 levas, 3 habilidades da Rainha (Chuva de Acido, Frenesi, Feromonio de Recuo), timer 90s e estrelas (1-3).
 - Recompensas: territorios (+3% idle + 1%/estrela), trofeus equipaveis (3+1 slots ligados a modifiers), Gemas (+25/+15), revanche diaria.
 - 50 testes unitarios + 8 e2e verdes.
+
+### F11 - 2026-11-27 23:58 - DONE
+- 12 Rainhas colecionaveis (7 base + 4 evento + Imperatriz) com auras ligadas a modifiers e ativas proprias, desbloqueio automatico em chefes w50/w150/w300 e Gemas de primeiro abate de chefe (+5 / +50 marco).
+- Sistema de Skins (58 itens: 48 formigas com >=12 acessorios procedurais em cache sob demanda, 4 Rainhas, 4 temas, 2 efeitos de projetil).
+- Loja rotativa deterministica por data (4 skins + 1 rainha + Salto Temporal 1h + Preset Extra, refresh 1x/dia 20 Gemas) e Vestiario.
+- 53 testes unitarios + 9 e2e verdes.

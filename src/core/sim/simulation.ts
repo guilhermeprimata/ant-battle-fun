@@ -433,7 +433,20 @@ export class Simulation {
       if (e.hp.lte(0)) continue;
       if (Math.hypot(e.x - x, e.y - y) <= BALANCE.acidRainRadius) {
         this.damageEnemy(e, dmg, 'acid', true);
+        if (s.equippedQueen === 'acid') e.armorShred = Math.max(e.armorShred ?? 0, 0.35);
+        if (s.equippedQueen === 'weaver' || s.equippedQueen === 'desert') {
+          e.slowF = Math.min(e.slowF, 0.5);
+          e.slowT = Math.max(e.slowT, 6);
+        }
       }
+    }
+    if (s.equippedQueen === 'iron') {
+      for (const a of s.ants) a.hp = Math.min(this.maxAntHp(a), a.hp + this.maxAntHp(a) * 0.5);
+    } else if (s.equippedQueen === 'honey') {
+      const bonus = idleFoodPerSec(s, mods).add(s.waveFoodEma).mul(30);
+      if (bonus.gt(0)) s.food = s.food.add(bonus);
+    } else if (s.equippedQueen === 'empress') {
+      s.frenzyT = Math.max(s.frenzyT, 5);
     }
     s.energy = 0;
     this.emit({ t: 'ability', kind: 'acidRain', x, y, radius: BALANCE.acidRainRadius });
@@ -699,7 +712,7 @@ export class Simulation {
 
   private moveSystem(): void {
     const s = this.state;
-    const isNoon = this.cfg.mechanic === 'heat' && this.localWave() % 4 === 0;
+    const isNoon = this.cfg.mechanic === 'heat' && this.localWave() % 4 === 0 && !this.modifiers().desertImmune;
     for (const e of s.enemies) {
       if (e.hp.lte(0) || e.stunT > 0 || e.blockedBy !== 0) continue;
       const def = this.cfg.enemyDefs[e.def]!;
@@ -802,7 +815,7 @@ export class Simulation {
   private attackSystem(mods: Modifiers): void {
     const s = this.state;
     const isFog = this.cfg.mechanic === 'fog' && this.localWave() % 3 === 0;
-    const isHeat = this.cfg.mechanic === 'heat' && this.localWave() % 4 === 0;
+    const isHeat = this.cfg.mechanic === 'heat' && this.localWave() % 4 === 0 && !mods.desertImmune;
     const frenzy = s.frenzyT > 0 ? BALANCE.frenzyRateMult : 1;
 
     // calcula auras de dano de Inspiradoras / Guardias
@@ -835,7 +848,7 @@ export class Simulation {
       if (def.summon) {
         if (ant.cd <= 0) {
           ant.cd += def.summon.interval;
-          const cnt = evo.miniCount ?? def.summon.count;
+          const cnt = (evo.miniCount ?? def.summon.count) + mods.extraMinis;
           const mult = (evo.miniMult ?? 1) * (1 + 0.15 * (ant.level - 1)) * 2 ** Math.floor(ant.level / BALANCE.evolveEvery);
           const dmg = def.summon.damage * mult * mods.damageGlobal.toNumber();
           const hp = def.summon.hp * mult;
@@ -1155,6 +1168,16 @@ export class Simulation {
         s.food = s.food.add(reward);
         s.waveFoodEma = s.waveFoodEma.add(e.reward.div(300));
         s.kills++;
+        if (e.boss && !s.bossFirstKills.includes(s.wave)) {
+          s.bossFirstKills.push(s.wave);
+          const isMilestone = s.wave % 50 === 0;
+          s.gems += isMilestone ? 50 : 5;
+          const qUnlock = s.wave === 50 ? 'acid' : s.wave === 150 ? 'desert' : s.wave === 300 ? 'empress' : null;
+          if (qUnlock && !s.ownedQueens.includes(qUnlock)) {
+            s.ownedQueens.push(qUnlock);
+            this.emit({ t: 'queenUnlocked', id: qUnlock });
+          }
+        }
         const eGain = (e.boss ? BALANCE.energyPerBoss : BALANCE.energyPerKill) * mods.energyMult;
         s.energy = Math.min(BALANCE.abilityEnergyMax, s.energy + eGain);
         this.emit({ t: 'enemyKilled', id: e.id, def: e.def, boss: e.boss, reward, x: e.x, y: e.y });

@@ -197,6 +197,16 @@ export interface GameState {
   hordePresets: Record<string, number>[];
   rematchDay: string;
   rematchCounts: Record<string, number>;
+  bossFirstKills: number[];
+  ownedQueens: string[];
+  equippedQueen: string;
+  ownedSkins: string[];
+  equippedSkins: Record<string, string>;
+  equippedTheme: string;
+  equippedProjFx: string;
+  shopDay: string;
+  shopRefreshes: number;
+  extraPresetOwned: boolean;
   gems: number;
   larvae: number;
   larvaeMax: number;
@@ -253,4 +263,6 @@ export type SimEvent =
   | { t: 'chamberUpgraded'; id: ChamberId; level: number }
   | { t: 'swarmed'; gained: Decimal; swarms: number }
   | { t: 'researchBought'; id: string; level: number }
-  | { t: 'warWon'; rivalId: string; stars: number; firstWin: boolean; gems: number };
+  | { t: 'warWon'; rivalId: string; stars: number; firstWin: boolean; gems: number }
+  | { t: 'queenUnlocked'; id: string }
+  | { t: 'skinBought'; id: string };

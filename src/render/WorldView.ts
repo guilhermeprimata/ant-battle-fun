@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import type { Simulation } from '../core/sim/simulation';
+import { QUEEN_MAP } from '../data/queens';
 import { formatNumber } from '../i18n/format';
-import { FRAMES } from './TextureFactory';
+import { FRAMES, TextureFactory } from './TextureFactory';
 import { toScreen } from './iso';
 
 interface Ent {
@@ -100,7 +101,14 @@ export class WorldView {
     const a = toScreen(fx, fy);
     const b = toScreen(tx, ty);
     const ant = this.sim.state.ants.find((x) => x.id === antId);
-    const color = ant ? ((this.sim.cfg.antDefs[ant.def] as unknown as { color?: number }).color ?? 0xffffff) : 0xffffff;
+    let color = ant ? ((this.sim.cfg.antDefs[ant.def] as unknown as { color?: number }).color ?? 0xffffff) : 0xffffff;
+    const pfx = this.sim.state.equippedProjFx;
+    if (pfx === 'proj_rainbow') {
+      const palette = [0xff595e, 0xffca3a, 0x8ac926, 0x1982c4, 0x6a4c93];
+      color = palette[(antId + this.sim.state.tick) % palette.length]!;
+    } else if (pfx === 'proj_confetti') {
+      color = [0xffd23f, 0xff6b8b, 0x4cc9f0][this.sim.state.tick % 3]!;
+    }
     const p = this.projPool.pop() ?? this.scene.add.image(0, 0, 'proj');
     p.setVisible(true).setTint(color).setPosition(a.x, a.y - 14).setDepth(1e7).setAlpha(1);
     this.scene.tweens.add({
@@ -218,6 +226,9 @@ export class WorldView {
     const k = Math.min(1, dtMs / 55);
     const qf = Math.floor(time / 260) % FRAMES;
     this.queen.setTexture(`queen:${qf}`);
+    const qData = QUEEN_MAP[s.equippedQueen];
+    if (qData && qData.id !== 'formosa') this.queen.setTint(qData.color);
+    else this.queen.clearTint();
 
     this.gooGfx.clear();
     if (s.gooZones.length > 0) {
@@ -238,8 +249,12 @@ export class WorldView {
 
     for (const a of s.ants) {
       let ent = this.ants.get(a.id);
-      const tier = a.branch2 ? ':e2' : a.branch1 ? ':e1' : '';
-      const tex = `ant:${a.def}${tier}:${Math.floor(time / 300 + a.id) % FRAMES}`;
+      const evoTier = a.branch2 ? 2 : a.branch1 ? 1 : 0;
+      const skinId = s.equippedSkins[a.def];
+      const baseKey = skinId
+        ? TextureFactory.ensureAntSkin(this.scene, a.def, skinId, evoTier)
+        : `ant:${a.def}${evoTier > 0 ? `:e${evoTier}` : ''}`;
+      const tex = `${baseKey}:${Math.floor(time / 300 + a.id) % FRAMES}`;
       const p = toScreen(a.x, a.y);
       if (!ent) {
         ent = this.acquire(tex);

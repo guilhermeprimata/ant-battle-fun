@@ -98,9 +98,33 @@ export const RivalSchema = z.object({
   }),
 });
 
+export const QueenSchema = z.object({
+  id: z.string().min(1),
+  rarity: z.enum(['common', 'rare', 'epic', 'legendary']),
+  color: z.number().int(),
+  crownColor: z.number().int(),
+  shopPrice: z.number().int().positive().optional(),
+  unlockWave: z.number().int().positive().optional(),
+  eventId: z.string().optional(),
+  aura: z.enum(['food10', 'acid15', 'antHp20', 'slow10', 'desertImmune', 'mini1', 'offline25', 'nightDmg', 'questGems', 'crit10', 'killFood20', 'war25']),
+});
+
+export const SkinSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(['ant', 'queen', 'theme', 'proj']),
+  target: z.string().min(1),
+  rarity: z.enum(['common', 'rare', 'epic']),
+  price: z.number().int().positive(),
+  color: z.number().int(),
+  accessory: z.string(),
+  eventId: z.string().optional(),
+});
+
 export type AntData = z.infer<typeof AntDefSchema>;
 export type EnemyData = z.infer<typeof EnemyDefSchema>;
 export type BiomeData = z.infer<typeof BiomeSchema>;
 export type ChamberData = z.infer<typeof ChamberDefSchema>;
 export type ResearchNodeData = z.infer<typeof ResearchNodeSchema>;
 export type RivalData = z.infer<typeof RivalSchema>;
+export type QueenData = z.infer<typeof QueenSchema>;
+export type SkinData = z.infer<typeof SkinSchema>;

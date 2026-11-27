@@ -25,14 +25,14 @@ describe('economia e idle (F05)', () => {
     sim.state.food = D(100000);
     expect(sim.idleRate().toNumber()).toBe(0);
     expect(sim.buyChamber('workers', 5)).toBe(5);
-    expect(sim.buyChamber('fungus', 5)).toBe(5); // +40% => 1.4/worker => 7/s
-    expect(idleFoodPerSec(sim.state).toNumber()).toBeCloseTo(7, 5);
+    expect(sim.buyChamber('fungus', 5)).toBe(5); // +40% => 1.4/worker * 1.1 (Rainha Formosa) => 7.7/s
+    expect(idleFoodPerSec(sim.state).toNumber()).toBeCloseTo(7.7, 5);
     expect(sim.chamberCost('workers').gt(25)).toBe(true);
     expect(sim.chamberCost('workers', 3).gt(sim.chamberCost('workers'))).toBe(true);
 
     const f0 = sim.state.food;
     for (let i = 0; i < 20; i++) sim.tick(); // 1s
-    expect(sim.state.food.sub(f0).toNumber()).toBeCloseTo(7, 4);
+    expect(sim.state.food.sub(f0).toNumber()).toBeCloseTo(7.7, 4);
 
     // trono aumenta HP da Rainha e dano
     const hp0 = sim.state.queenMaxHp;

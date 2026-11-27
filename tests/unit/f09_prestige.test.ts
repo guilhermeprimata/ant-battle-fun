@@ -50,7 +50,7 @@ describe('F09: Enxamear e Arvore de Pesquisa', () => {
     sim.state.pheromone = D(100);
     const mods = computeModifiers(sim.state);
     expect(mods.damageGlobal.toNumber()).toBeCloseTo(2.0, 5); // +100%
-    expect(mods.foodGlobal.toNumber()).toBeCloseTo(2.0, 5);
+    expect(mods.foodGlobal.toNumber()).toBeCloseTo(2.2, 5); // +100% * 1.1 (Rainha Formosa)
 
     // mil_rate requer mil_dmg
     expect(canBuyResearch(sim.state, 'mil_rate')).toBe(false);

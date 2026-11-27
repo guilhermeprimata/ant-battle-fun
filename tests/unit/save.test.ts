@@ -86,10 +86,10 @@ describe('progresso offline (F07)', () => {
     st.larvae = 6;
     st.waveFoodEma = D(20); // 50% = +10/s => total 20/s
 
-    // 12 horas offline -> limitado a 8h (28800s)
+    // 12 horas offline -> limitado a 8h (28800s); Formosa +10% => 22/s
     const rep = applyOfflineProgress(st, 0, 12 * 3600 * 1000);
     expect(rep.cappedSec).toBe(8 * 3600);
-    expect(rep.foodGained.toNumber()).toBeCloseTo(20 * 8 * 3600, 1);
+    expect(rep.foodGained.toNumber()).toBeCloseTo(22 * 8 * 3600, 1);
     expect(rep.larvaeGained).toBe(4);
     expect(st.larvae).toBe(10);
 
