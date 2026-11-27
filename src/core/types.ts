@@ -185,6 +185,11 @@ export interface GameState {
   food: Decimal;
   waveFoodEma: Decimal;
   pheromone: Decimal;
+  pheromoneClaimed: Decimal;
+  swarms: number;
+  research: Record<string, number>;
+  lastEvolutions: Record<string, { b1?: 'A' | 'B'; b2?: '1' | '2' }>;
+  territories: string[];
   gems: number;
   larvae: number;
   larvaeMax: number;
@@ -238,4 +243,6 @@ export type SimEvent =
   | { t: 'stompImpact'; x: number; y: number; radius: number }
   | { t: 'crumbDropped'; id: number; x: number; y: number; value: Decimal }
   | { t: 'crumbCollected'; id: number; value: Decimal }
-  | { t: 'chamberUpgraded'; id: ChamberId; level: number };
+  | { t: 'chamberUpgraded'; id: ChamberId; level: number }
+  | { t: 'swarmed'; gained: Decimal; swarms: number }
+  | { t: 'researchBought'; id: string; level: number };

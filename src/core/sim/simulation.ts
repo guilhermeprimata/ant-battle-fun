@@ -18,6 +18,8 @@ import {
   mitigation,
 } from '../math/formulas';
 import { Rng } from '../math/rng';
+import { canSwarm, grossPheromone, previewSwarmPheromone, startWaveAfterSwarm } from '../prestige/prestige';
+import { buyResearchNode, researchLevel } from '../research/research';
 import { createInitialState } from '../state/state';
 import type { AntInst, ChamberId, DmgType, Enemy, GameState, Minion, Pt, Priority, SimEvent, WorldConfig } from '../types';
 import { effectiveBlockCount, isSwampPuddle, resolveEvo } from './traits';
@@ -190,15 +192,21 @@ export class Simulation {
     const ant = s.ants.find((a) => a.id === id);
     if (!ant) return 0;
     const def = this.cfg.antDefs[ant.def]!;
-    const costMult = this.modifiers().antCost;
-    const room = BALANCE.levelCapBase - ant.level;
+    const mods = this.modifiers();
+    const room = mods.levelCap - ant.level;
     let n = Math.min(count, room);
-    while (n > 0 && levelCostBulk(def.cost, ant.level, n).mul(costMult).gt(s.food)) n--;
+    while (n > 0 && levelCostBulk(def.cost, ant.level, n).mul(mods.antCost).gt(s.food)) n--;
     if (n <= 0) return 0;
-    const cost = levelCostBulk(def.cost, ant.level, n).mul(costMult);
+    const cost = levelCostBulk(def.cost, ant.level, n).mul(mods.antCost);
     s.food = s.food.sub(cost);
     ant.spent = ant.spent.add(cost);
     ant.level += n;
+    // Auto-Evoluir: aplica ultimo ramo usado ao cruzar Nv25/Nv50
+    if (mods.autoEvo) {
+      const last = s.lastEvolutions[ant.def];
+      if (ant.level >= 25 && !ant.branch1 && last?.b1) ant.branch1 = last.b1;
+      if (ant.level >= 50 && ant.branch1 && !ant.branch2 && last?.b2) ant.branch2 = last.b2;
+    }
     ant.hp = this.maxAntHp(ant);
     this.emit({ t: 'antUpgraded', id, level: ant.level });
     return n;
@@ -207,19 +215,22 @@ export class Simulation {
   maxAntHp(ant: AntInst): number {
     const def = this.cfg.antDefs[ant.def]!;
     const evo = resolveEvo(ant);
-    return antHp(def.hp, ant.level) * (evo.hpMult ?? 1);
+    return antHp(def.hp, ant.level) * (evo.hpMult ?? 1) * this.modifiers().antHpMult;
   }
 
   evolveAnt(id: number, choice: 'A' | 'B' | '1' | '2'): boolean {
     const ant = this.state.ants.find((a) => a.id === id);
     if (!ant) return false;
+    const rec = (this.state.lastEvolutions[ant.def] ??= {});
     if ((choice === 'A' || choice === 'B') && ant.level >= 25 && !ant.branch1) {
       ant.branch1 = choice;
+      rec.b1 = choice;
       ant.hp = this.maxAntHp(ant);
       return true;
     }
     if ((choice === '1' || choice === '2') && ant.level >= 50 && ant.branch1 && !ant.branch2) {
       ant.branch2 = choice;
+      rec.b2 = choice;
       ant.hp = this.maxAntHp(ant);
       return true;
     }
@@ -242,9 +253,9 @@ export class Simulation {
     const ant = this.state.ants.find((a) => a.id === id);
     if (!ant) return 0;
     const def = this.cfg.antDefs[ant.def]!;
-    const room = BALANCE.levelCapBase - ant.level;
-    const costMult = this.modifiers().antCost;
-    const n = maxAffordableLevels(def.cost * costMult, ant.level, this.state.food, room);
+    const mods = this.modifiers();
+    const room = mods.levelCap - ant.level;
+    const n = maxAffordableLevels(def.cost * mods.antCost, ant.level, this.state.food, room);
     return n > 0 ? this.upgradeAnt(id, n) : 0;
   }
 
@@ -264,7 +275,7 @@ export class Simulation {
     if (i < 0) return false;
     const ant = s.ants[i]!;
     for (const e of s.enemies) if (e.blockedBy === ant.id) e.blockedBy = 0;
-    s.food = s.food.add(ant.spent.mul(BALANCE.sellRefund));
+    s.food = s.food.add(ant.spent.mul(this.modifiers().sellRefund));
     s.ants.splice(i, 1);
     this.emit({ t: 'antSold', id });
     return true;
@@ -273,7 +284,9 @@ export class Simulation {
   chamberCost(id: ChamberId, count = 1): Decimal {
     const def = CHAMBERS.find((c) => c.id === id)!;
     const lvl = this.state.chambers[id];
-    return count === 1 ? geomCost(def.baseCost, def.growth, lvl) : geomCostBulk(def.baseCost, def.growth, lvl, count);
+    const mult = this.modifiers().chamberCost;
+    const raw = count === 1 ? geomCost(def.baseCost, def.growth, lvl) : geomCostBulk(def.baseCost, def.growth, lvl, count);
+    return raw.mul(mult);
   }
 
   buyChamber(id: ChamberId, count = 1): number {
@@ -281,10 +294,11 @@ export class Simulation {
     if (!def) return 0;
     const s = this.state;
     const lvl = s.chambers[id];
+    const mult = this.modifiers().chamberCost;
     const cap = def.maxLevel !== undefined ? Math.max(0, def.maxLevel - lvl) : 10000;
-    const n = maxAffordableGeom(def.baseCost, def.growth, lvl, s.food, Math.min(count, cap));
+    const n = maxAffordableGeom(def.baseCost * mult, def.growth, lvl, s.food, Math.min(count, cap));
     if (n <= 0) return 0;
-    const cost = geomCostBulk(def.baseCost, def.growth, lvl, n);
+    const cost = geomCostBulk(def.baseCost * mult, def.growth, lvl, n);
     s.food = s.food.sub(cost);
     s.chambers[id] = lvl + n;
     const mods = this.modifiers();
@@ -298,13 +312,73 @@ export class Simulation {
     return n;
   }
 
+  buyResearch(id: string): boolean {
+    if (!buyResearchNode(this.state, id)) return false;
+    const mods = this.modifiers();
+    const s = this.state;
+    const newCap = larvaeCap(s, mods);
+    if (newCap > s.larvaeMax) {
+      s.larvae += newCap - s.larvaeMax;
+      s.larvaeMax = newCap;
+    }
+    const oldMaxHp = s.queenMaxHp;
+    s.queenMaxHp = BALANCE.queenBaseHp * mods.queenHp;
+    if (s.queenMaxHp > oldMaxHp) s.queenHp += s.queenMaxHp - oldMaxHp;
+    this.emit({ t: 'researchBought', id, level: researchLevel(s, id) });
+    return true;
+  }
+
+  /** Enxamear (prestigio, GDD 6): concede Feromon e inicia nova colonia mantendo permanentes. */
+  swarm(): Decimal {
+    const s = this.state;
+    if (!canSwarm(s)) return D(0);
+    const gained = previewSwarmPheromone(s);
+    const gross = grossPheromone(s);
+    s.pheromone = s.pheromone.add(gained);
+    s.pheromoneClaimed = Decimal.max(s.pheromoneClaimed, gross);
+    s.swarms++;
+
+    const mods = this.modifiers();
+    s.food = D(mods.startFood);
+    s.waveFoodEma = D(0);
+    s.chambers = { workers: 0, fungus: 0, nursery: 0, pantry: 0, barracks: 0, throne: 0 };
+    s.ants = [];
+    s.minions = [];
+    s.enemies = [];
+    s.gooZones = [];
+    s.crumbs = [];
+    s.spawnQueue = [];
+    s.stompWarn = undefined;
+    s.farm = false;
+    s.farmTimer = 0;
+    s.energy = 0;
+    s.frenzyT = 0;
+    s.waveActive = false;
+    s.waveGap = BALANCE.waveGapSec;
+    s.larvaeMax = larvaeCap(s, mods);
+    s.larvae = s.larvaeMax;
+    s.larvaTimer = 0;
+    s.queenMaxHp = BALANCE.queenBaseHp * mods.queenHp;
+    s.queenHp = s.queenMaxHp;
+
+    const startW = startWaveAfterSwarm(s);
+    s.wave = startW;
+    const b = biomeForWave(startW);
+    if (b.id !== (this.cfg.biomeId ?? s.biomeId)) {
+      this.setWorld(buildWorld(b.id));
+    }
+    this.emit({ t: 'swarmed', gained, swarms: s.swarms });
+    return gained;
+  }
+
   collectCrumb(id: number): Decimal | null {
     const s = this.state;
     const idx = s.crumbs.findIndex((c) => c.id === id);
     if (idx < 0) return null;
     const c = s.crumbs[idx]!;
     s.crumbs.splice(idx, 1);
-    const val = c.value.mul(this.modifiers().foodGlobal);
+    const mods = this.modifiers();
+    const val = c.value.mul(mods.foodGlobal).mul(mods.crumbValueMult);
     s.food = s.food.add(val);
     this.emit({ t: 'crumbCollected', id, value: val });
     return val;
@@ -348,12 +422,13 @@ export class Simulation {
       x = front ? front.x : this.cfg.queen.x;
       y = front ? front.y : this.cfg.queen.y;
     }
-    const dmgMult = this.modifiers().damageGlobal;
+    const mods = this.modifiers();
+    const dmgMult = mods.damageGlobal;
     const attackers = s.ants.filter((a) => this.cfg.antDefs[a.def]!.damage > 0);
     let sum = D(0);
     for (const a of attackers) sum = sum.add(antDamage(this.cfg.antDefs[a.def]!.damage, a.level, dmgMult));
     const avg = attackers.length > 0 ? sum.div(attackers.length) : D(10);
-    const dmg = avg.mul(BALANCE.acidRainMult);
+    const dmg = avg.mul(BALANCE.acidRainMult * mods.abilityMult);
     for (const e of s.enemies) {
       if (e.hp.lte(0)) continue;
       if (Math.hypot(e.x - x, e.y - y) <= BALANCE.acidRainRadius) {
@@ -422,8 +497,8 @@ export class Simulation {
 
     if (s.larvae < s.larvaeMax) {
       s.larvaTimer += this.dt;
-      if (s.larvaTimer >= BALANCE.larvaIntervalSec) {
-        s.larvaTimer -= BALANCE.larvaIntervalSec;
+      if (s.larvaTimer >= mods.larvaIntervalSec) {
+        s.larvaTimer -= mods.larvaIntervalSec;
         s.larvae = Math.min(s.larvaeMax, s.larvae + 1);
       }
     } else {
@@ -444,7 +519,7 @@ export class Simulation {
 
     if (!s.waveActive) {
       if (s.queenHp < s.queenMaxHp) {
-        s.queenHp = Math.min(s.queenMaxHp, s.queenHp + s.queenMaxHp * BALANCE.queenRegenPerSec * this.dt);
+        s.queenHp = Math.min(s.queenMaxHp, s.queenHp + s.queenMaxHp * mods.queenRegenPerSec * this.dt);
       }
       for (const ant of s.ants) {
         const maxHp = this.maxAntHp(ant);
@@ -453,7 +528,7 @@ export class Simulation {
     }
     if (s.farm && s.autoAdvance) {
       s.farmTimer += this.dt;
-      if (s.farmTimer >= BALANCE.autoAdvanceFarmSec) this.advanceFromFarm();
+      if (s.farmTimer >= mods.farmAutoSec) this.advanceFromFarm();
     }
   }
 
@@ -782,7 +857,7 @@ export class Simulation {
       }
       if (def.damage <= 0 || ant.cd > 0) continue;
 
-      const range = (def.range + (evo.rangeAdd ?? 0)) * (isFog ? 0.9 : 1);
+      const range = (def.range + (evo.rangeAdd ?? 0)) * mods.rangeMult * (isFog ? 0.9 : 1);
       const target = this.pickTarget(ant, range);
       if (!target) {
         ant.cd = 0;
@@ -790,7 +865,13 @@ export class Simulation {
       }
       ant.cd += 1 / Math.max(0.1, rate);
       const aura = auraBonusFor(ant);
-      const dmg = antDamage(def.damage, ant.level, mods.damageGlobal.mul(evo.dmgMult ?? 1).mul(aura));
+      let dmg = antDamage(def.damage, ant.level, mods.damageGlobal.mul(evo.dmgMult ?? 1).mul(aura).mul(mods.typeDmg[def.dmgType]));
+      if (mods.critChance > 0) {
+        const rng = new Rng(s.rng);
+        const crit = rng.next() < mods.critChance;
+        s.rng = rng.state;
+        if (crit) dmg = dmg.mul(mods.critMult);
+      }
       const aoeR = def.aoe ? def.aoe * (evo.aoeMult ?? 1) : evo.aoeMult ? 1.2 * evo.aoeMult : undefined;
       this.emit({
         t: 'attack',
@@ -839,7 +920,7 @@ export class Simulation {
       if (dodged) return;
     }
     let dmg = baseDmg;
-    if (e.boss && evo.bossMult) dmg = dmg.mul(evo.bossMult);
+    if (e.boss) dmg = dmg.mul((evo.bossMult ?? 1) * this.modifiers().bossDmgMult);
     this.damageEnemy(e, dmg, def.dmgType);
     if (evo.armorShred) e.armorShred = Math.max(e.armorShred ?? 0, evo.armorShred);
     const slow = evo.slow ?? def.slow;
@@ -1074,9 +1155,10 @@ export class Simulation {
         s.food = s.food.add(reward);
         s.waveFoodEma = s.waveFoodEma.add(e.reward.div(300));
         s.kills++;
-        s.energy = Math.min(BALANCE.abilityEnergyMax, s.energy + (e.boss ? BALANCE.energyPerBoss : BALANCE.energyPerKill));
+        const eGain = (e.boss ? BALANCE.energyPerBoss : BALANCE.energyPerKill) * mods.energyMult;
+        s.energy = Math.min(BALANCE.abilityEnergyMax, s.energy + eGain);
         this.emit({ t: 'enemyKilled', id: e.id, def: e.def, boss: e.boss, reward, x: e.x, y: e.y });
-        if (rng.next() < BALANCE.crumbChance && s.crumbs.length < 16) {
+        if (rng.next() < BALANCE.crumbChance + mods.crumbChanceAdd && s.crumbs.length < 16) {
           const c = { id: s.nextId++, x: e.x, y: e.y, value: e.reward.mul(BALANCE.crumbMult), ttl: BALANCE.crumbTtl };
           s.crumbs.push(c);
           this.emit({ t: 'crumbDropped', id: c.id, x: c.x, y: c.y, value: c.value });

@@ -14,6 +14,7 @@ import { BottomSheet, Button, Modal, ProgressBar, ResourceCounter } from './comp
 import { AntsPanel } from './panels/AntsPanel';
 import { ColonyPanel } from './panels/ColonyPanel';
 import { DefensePanel } from './panels/DefensePanel';
+import { ResearchPanel } from './panels/ResearchPanel';
 import { SettingsModal } from './panels/SettingsModal';
 
 type TabId = 'defense' | 'colony' | 'ants' | 'war' | 'research' | 'queens' | 'shop' | 'missions';
@@ -26,7 +27,7 @@ function getSim(): Simulation | undefined {
   return (window as unknown as { __abf?: { debug?: { sim?: Simulation } } }).__abf?.debug?.sim;
 }
 
-const LOCKED_TABS: TabId[] = ['war', 'research', 'queens', 'shop', 'missions'];
+const LOCKED_TABS: TabId[] = ['war', 'queens', 'shop', 'missions'];
 
 function RadialRing({ pct }: { pct: number }) {
   const r = 10;
@@ -55,6 +56,7 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(() => sceneBus.pendingOffline);
   const [biomeBanner, setBiomeBanner] = useState<string | null>(null);
+  const [swarmBanner, setSwarmBanner] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 900 : false));
 
   useEffect(() => {
@@ -110,6 +112,17 @@ export function App() {
         <ColonyPanel sim={sim} onMutate={mutate} notation={notation} locale={loc} />
       ) : tab === 'ants' ? (
         <AntsPanel sim={sim} />
+      ) : tab === 'research' ? (
+        <ResearchPanel
+          sim={sim}
+          onMutate={mutate}
+          notation={notation}
+          locale={loc}
+          onSwarmDone={(g) => {
+            setSwarmBanner(g);
+            setTimeout(() => setSwarmBanner(null), 3500);
+          }}
+        />
       ) : (
         <DefensePanel
           sim={sim}
@@ -182,11 +195,21 @@ export function App() {
                 <Icon name={s.speed === 0 ? 'play' : 'pause'} size={14} />
                 {s.speed === 0 ? t('hud.resume') : t('hud.pause')}
               </Button>
-              {[1, 2, 3].map((spd) => (
-                <Button key={spd} size="sm" variant={s.speed === spd ? 'accent' : 'default'} onClick={() => { sim.setSpeed(spd); mutate(); }}>
-                  x{spd}
-                </Button>
-              ))}
+              {[1, 2, 3].map((spd) => {
+                const locked = spd === 3 && !sim.modifiers().speed3Unlocked;
+                return (
+                  <Button
+                    key={spd}
+                    size="sm"
+                    disabled={locked}
+                    title={locked ? t('research.col_speed3') : t('hud.speed', { n: spd })}
+                    variant={s.speed === spd ? 'accent' : 'default'}
+                    onClick={() => { sim.setSpeed(spd); mutate(); }}
+                  >
+                    x{spd}
+                  </Button>
+                );
+              })}
               <Button
                 size="sm"
                 className="abf-ability-btn"
@@ -238,6 +261,26 @@ export function App() {
             {t('hud.biomeUnlocked', { name: t(`biome.${biomeBanner}`) })}
           </div>
         )}
+        {swarmBanner && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '62px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              background: 'rgba(65, 24, 92, 0.95)',
+              border: '2px solid #d8a6ff',
+              borderRadius: '12px',
+              padding: '10px 20px',
+              fontWeight: 800,
+              color: '#fff',
+              boxShadow: 'var(--abf-shadow)',
+              zIndex: 31,
+            }}
+          >
+            🦋 {t('prestige.flightBanner', { n: swarmBanner })}
+          </div>
+        )}
         {!isMobile ? (
           <aside class="abf-sidebar" aria-label={t(`tab.${tab}`)}>
             {body}
@@ -251,9 +294,9 @@ export function App() {
 
       {/* Abas inferiores */}
       <nav class="abf-tabbar" aria-label="Navegação">
-        {(['defense', 'colony', 'ants'] as TabId[]).map((id) => (
+        {(['defense', 'colony', 'ants', 'research'] as TabId[]).map((id) => (
           <button key={id} type="button" class={`abf-tab ${tab === id ? 'active' : ''}`} onClick={() => selectTab(id)}>
-            <Icon name={id === 'colony' ? 'colony' : 'ant'} size={15} />
+            <Icon name={id === 'colony' ? 'colony' : id === 'research' ? 'pheromone' : 'ant'} size={15} />
             {t(`tab.${id}`)}
           </button>
         ))}
@@ -287,6 +330,12 @@ export function App() {
               <div class="abf-row">
                 <span>{t('offline.larvae')}</span>
                 <b>🥚 +{offlineReport.larvaeGained}</b>
+              </div>
+            )}
+            {offlineReport.wavesAdvanced > 0 && (
+              <div class="abf-row">
+                <span>{t('offline.waves')}</span>
+                <b>+{offlineReport.wavesAdvanced}</b>
               </div>
             )}
           </div>

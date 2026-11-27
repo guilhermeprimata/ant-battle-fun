@@ -37,6 +37,8 @@ export const BALANCE = {
   colonyCallCount: 20,
   colonyCallDur: 12,
   respecGems: 50,
+  swarmMinWave: 60,
+  researchGrowth: 1.6,
   bossAbilityEvery: 5,
   crumbChance: 0.08,
   crumbTtl: 6,

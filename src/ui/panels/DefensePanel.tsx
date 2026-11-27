@@ -39,8 +39,8 @@ export function DefensePanel({
     const maxHp = sim.maxAntHp(ant);
     const c1 = sim.nextLevelCost(ant);
     const c10 = sim.upgradeCost(ant.id, 10) ?? c1;
-    const refund = ant.spent.mul(BALANCE.sellRefund);
-    const capped = ant.level >= BALANCE.levelCapBase;
+    const refund = ant.spent.mul(mods.sellRefund);
+    const capped = ant.level >= mods.levelCap;
     const evoKey = ant.branch1 ? `${ant.branch1}${ant.branch2 ?? ''}` : '';
     const needEvo1 = ant.level >= 25 && !ant.branch1;
     const needEvo2 = ant.level >= 50 && !!ant.branch1 && !ant.branch2;

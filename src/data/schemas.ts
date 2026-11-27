@@ -63,7 +63,20 @@ export const ChamberDefSchema = z.object({
   maxLevel: z.number().int().positive().optional(),
 });
 
+export const ResearchNodeSchema = z.object({
+  id: z.string().min(1),
+  branch: z.enum(['military', 'economy', 'colony', 'war']),
+  col: z.number().int().min(0),
+  row: z.number().int().min(0),
+  req: z.string().optional(),
+  baseCost: z.number().positive(),
+  /** 0 = nivel infinito */
+  maxLevel: z.number().int().min(0),
+  perLevel: z.number(),
+});
+
 export type AntData = z.infer<typeof AntDefSchema>;
 export type EnemyData = z.infer<typeof EnemyDefSchema>;
 export type BiomeData = z.infer<typeof BiomeSchema>;
 export type ChamberData = z.infer<typeof ChamberDefSchema>;
+export type ResearchNodeData = z.infer<typeof ResearchNodeSchema>;

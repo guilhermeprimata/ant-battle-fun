@@ -30,6 +30,11 @@ export interface SerializedState {
   food: string;
   waveFoodEma: string;
   pheromone: string;
+  pheromoneClaimed?: string;
+  swarms?: number;
+  research?: Record<string, number>;
+  lastEvolutions?: Record<string, { b1?: 'A' | 'B'; b2?: '1' | '2' }>;
+  territories?: string[];
   gems: number;
   larvae: number;
   larvaTimer: number;
@@ -77,6 +82,11 @@ export function serializeState(state: GameState, nowMs: number): string {
     food: state.food.toString(),
     waveFoodEma: state.waveFoodEma.toString(),
     pheromone: state.pheromone.toString(),
+    pheromoneClaimed: state.pheromoneClaimed.toString(),
+    swarms: state.swarms,
+    research: { ...state.research },
+    lastEvolutions: { ...state.lastEvolutions },
+    territories: [...state.territories],
     gems: state.gems,
     larvae: state.larvae,
     larvaTimer: state.larvaTimer,
@@ -166,6 +176,11 @@ export function deserializeState(
     food: D(d.food ?? base.food),
     waveFoodEma: D(d.waveFoodEma ?? '0'),
     pheromone: D(d.pheromone ?? '0'),
+    pheromoneClaimed: D(d.pheromoneClaimed ?? '0'),
+    swarms: typeof d.swarms === 'number' ? d.swarms : 0,
+    research: d.research ? { ...d.research } : {},
+    lastEvolutions: d.lastEvolutions ? { ...d.lastEvolutions } : {},
+    territories: Array.isArray(d.territories) ? [...d.territories] : [],
     gems: typeof d.gems === 'number' ? d.gems : 0,
     larvae: typeof d.larvae === 'number' ? d.larvae : base.larvae,
     larvaTimer: typeof d.larvaTimer === 'number' ? d.larvaTimer : 0,
