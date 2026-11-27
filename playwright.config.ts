@@ -6,6 +6,7 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: 'http://localhost:4391',
+    locale: 'pt-BR',
     headless: true,
     launchOptions: {
       args: [

@@ -69,6 +69,11 @@
       "status": "DONE",
       "start": "2026-11-27 00:06",
       "end": "2026-11-27 00:08"
+    },
+    "F14": {
+      "status": "DONE",
+      "start": "2026-11-27 00:08",
+      "end": "2026-11-27 00:14"
     }
   },
   "log": [
@@ -86,6 +91,8 @@
     "### F11 - 2026-11-27 23:58 - DONE\n- 12 Rainhas colecionaveis (7 base + 4 evento + Imperatriz) com auras ligadas a modifiers e ativas proprias, desbloqueio automatico em chefes w50/w150/w300 e Gemas de primeiro abate de chefe (+5 / +50 marco).\n- Sistema de Skins (58 itens: 48 formigas com >=12 acessorios procedurais em cache sob demanda, 4 Rainhas, 4 temas, 2 efeitos de projetil).\n- Loja rotativa deterministica por data (4 skins + 1 rainha + Salto Temporal 1h + Preset Extra, refresh 1x/dia 20 Gemas) e Vestiario.\n- 53 testes unitarios + 9 e2e verdes.",
     "### F12 - 2026-11-27 00:06 - DONE\n25 missoes diarias, 70 conquistas em 6 categorias, login 7 dias, toast e aba Missoes/Estatisticas. 56 unit + 10 e2e OK.",
     "### F13 - 2026-11-27 00:06 - IN_PROGRESS\nIniciando audio procedural WebAudio (mixer, SFX e musica generativa).",
-    "### F13 - 2026-11-27 00:08 - DONE\nMixer WebAudio, 14 SFX sintetizados, musica generativa deterministica por bioma/chefe, mute por visibilidade e integracao em Configuracoes. 58 unit + 10 e2e OK."
+    "### F13 - 2026-11-27 00:08 - DONE\nMixer WebAudio, 14 SFX sintetizados, musica generativa deterministica por bioma/chefe, mute por visibilidade e integracao em Configuracoes. 58 unit + 10 e2e OK.",
+    "### F14 - 2026-11-27 00:08 - IN_PROGRESS\nIniciando internacionalizacao completa (en-US, es-ES, zh-CN, ru-RU), i18n:check estrito e deteccao automatica.",
+    "### F14 - 2026-11-27 00:14 - DONE\nTraducao completa de 431 chaves em 5 idiomas (pt-BR, en-US, es-ES, zh-CN, ru-RU), i18n:check --strict verde, deteccao automatica e screenshots nos 5 idiomas. 60 unit + 11 e2e OK. Tag v1.0."
   ]
 }

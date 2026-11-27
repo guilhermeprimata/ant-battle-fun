@@ -19,8 +19,18 @@ const dicts: Record<Locale, Dict> = {
 
 export const locale = signal<Locale>('pt-BR');
 
+export function detectBrowserLocale(navLang?: string): Locale {
+  const raw = (navLang ?? (typeof navigator !== 'undefined' ? navigator.language : '')).toLowerCase();
+  if (raw.startsWith('en')) return 'en-US';
+  if (raw.startsWith('es')) return 'es-ES';
+  if (raw.startsWith('zh')) return 'zh-CN';
+  if (raw.startsWith('ru')) return 'ru-RU';
+  return 'pt-BR';
+}
+
 export function setLocale(l: Locale): void {
   locale.value = l;
+  if (typeof document !== 'undefined') document.documentElement.lang = l;
 }
 
 /**

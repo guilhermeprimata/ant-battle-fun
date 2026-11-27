@@ -19,7 +19,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F11 | Rainhas, Gemas, Loja e Skins | F10 | DONE | 2026-11-27 23:51 | 2026-11-27 23:58 |
 | F12 | Missões, Conquistas e Estatísticas | F11 | DONE | 2026-11-27 23:58 | 2026-11-27 00:06 |
 | F13 | Áudio procedural | F12 | DONE | 2026-11-27 00:06 | 2026-11-27 00:08 |
-| F14 | i18n completo (5 idiomas) → **v1.0** | F13 | TODO |  |  |
+| F14 | i18n completo (5 idiomas) → **v1.0** | F13 | DONE | 2026-11-27 00:08 | 2026-11-27 00:14 |
 | F15 | Eventos sazonais | F14 | TODO |  |  |
 | F16 | Conteúdo máximo | F15 | TODO |  |  |
 | F17 | Tutorial / FTUE | F16 | TODO |  |  |
@@ -98,3 +98,9 @@ Iniciando audio procedural WebAudio (mixer, SFX e musica generativa).
 
 ### F13 - 2026-11-27 00:08 - DONE
 Mixer WebAudio, 14 SFX sintetizados, musica generativa deterministica por bioma/chefe, mute por visibilidade e integracao em Configuracoes. 58 unit + 10 e2e OK.
+
+### F14 - 2026-11-27 00:08 - IN_PROGRESS
+Iniciando internacionalizacao completa (en-US, es-ES, zh-CN, ru-RU), i18n:check estrito e deteccao automatica.
+
+### F14 - 2026-11-27 00:14 - DONE
+Traducao completa de 431 chaves em 5 idiomas (pt-BR, en-US, es-ES, zh-CN, ru-RU), i18n:check --strict verde, deteccao automatica e screenshots nos 5 idiomas. 60 unit + 11 e2e OK. Tag v1.0.

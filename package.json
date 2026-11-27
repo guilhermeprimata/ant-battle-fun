@@ -17,7 +17,7 @@
     "smoke": "playwright test",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
     "balance": "echo balance-placeholder",
-    "i18n:check": "tsx scripts/check-i18n.ts"
+    "i18n:check": "tsx scripts/check-i18n.ts --strict"
   },
   "keywords": [],
   "author": "",

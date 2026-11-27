@@ -41,3 +41,10 @@ export function formatDuration(sec: number): string {
   if (m > 0) return `${m}m ${String(r).padStart(2, '0')}s`;
   return `${r}s`;
 }
+
+/** Formata data YYYY-MM-DD pelo locale ativo. */
+export function formatDate(isoDate: string, locale = 'pt-BR'): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(y, m - 1, d));
+}

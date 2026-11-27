@@ -10,7 +10,7 @@ import { createInitialState } from '../core/state/state';
 import type { Enemy, Pt } from '../core/types';
 import { buildWorld, getBiome, pathTiles } from '../data/world';
 import { Rng } from '../core/math/rng';
-import { setLocale } from '../i18n';
+import { detectBrowserLocale, LOCALES, setLocale, type Locale } from '../i18n';
 import { loadFromStorage, saveToStorage } from '../platform/storage';
 import { DECO_KINDS, TILE_VARIANTS, TextureFactory } from './TextureFactory';
 import { WorldView } from './WorldView';
@@ -70,7 +70,12 @@ export class DefenseScene extends Phaser.Scene {
         sceneBus.onOfflineReport(report);
       }
     } else {
-      this.sim = new Simulation(world, createInitialState(1));
+      const init = createInitialState(1);
+      const qLang = params.get('lang') as Locale | null;
+      const chosen = qLang && LOCALES.includes(qLang) ? qLang : detectBrowserLocale();
+      init.settings.locale = chosen;
+      setLocale(chosen);
+      this.sim = new Simulation(world, init);
       if (params.get('demo') !== '0' && !this.stress) this.setupDemo();
     }
 
