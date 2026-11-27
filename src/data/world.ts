@@ -1,13 +1,27 @@
 import type { Pt, WorldConfig } from '../core/types';
+import { ACHIEVEMENTS } from './achievements';
 import { ANTS } from './ants';
 import { BIOMES } from './biomes';
 import { CHAMBERS } from './chambers';
 import { ENEMIES } from './enemies';
+import { MISSIONS } from './missions';
 import { QUEENS } from './queens';
 import { RESEARCH_NODES } from './research';
 import { RIVALS } from './rivals';
 import { SKINS } from './skins';
-import { AntDefSchema, BiomeSchema, ChamberDefSchema, EnemyDefSchema, QueenSchema, ResearchNodeSchema, RivalSchema, SkinSchema, type BiomeData } from './schemas';
+import {
+  AchievementDefSchema,
+  AntDefSchema,
+  BiomeSchema,
+  ChamberDefSchema,
+  EnemyDefSchema,
+  MissionDefSchema,
+  QueenSchema,
+  ResearchNodeSchema,
+  RivalSchema,
+  SkinSchema,
+  type BiomeData,
+} from './schemas';
 
 /** Tiles inteiros ocupados por uma trilha (segmentos alinhados aos eixos). */
 export function pathTiles(paths: Pt[][]): Set<string> {
@@ -74,6 +88,8 @@ export function validateData(): void {
   RIVALS.forEach((r) => RivalSchema.parse(r));
   QUEENS.forEach((q) => QueenSchema.parse(q));
   SKINS.forEach((s) => SkinSchema.parse(s));
+  MISSIONS.forEach((m) => MissionDefSchema.parse(m));
+  ACHIEVEMENTS.forEach((a) => AchievementDefSchema.parse(a));
   const ids = new Set(ENEMIES.map((e) => e.id));
   BIOMES.forEach((b) => {
     BiomeSchema.parse(b);

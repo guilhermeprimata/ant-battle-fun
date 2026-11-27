@@ -4,6 +4,7 @@ import type { RivalData } from '../../data/schemas';
 import { computeModifiers } from '../economy/modifiers';
 import { D, type Decimal } from '../math/decimal';
 import { hashString, Rng } from '../math/rng';
+import { recordMissionProgress } from '../missions/missions';
 import type { GameState } from '../types';
 
 const ANT_MAP = Object.fromEntries(ANTS.map((a) => [a.id, a]));
@@ -379,6 +380,8 @@ export function applyWarResult(state: GameState, res: WarResult, todayKey: strin
   if (res.stars >= 3 && prevStars < 3) gems += 15;
   state.territoryStars[rival.id] = Math.max(prevStars, res.stars);
   state.gems += gems;
+  state.stats.warWins++;
+  recordMissionProgress(state, 'warWins', 1, todayKey);
 
   return { ...res, gemsGained: gems, foodGained, trophyId };
 }

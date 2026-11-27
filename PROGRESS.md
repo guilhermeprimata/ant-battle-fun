@@ -17,7 +17,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F09 | Enxamear e Árvore de Pesquisa | F08 | DONE | 2026-11-27 23:39 | 2026-11-27 23:45 |
 | F10 | Guerra de Hordas | F09 | DONE | 2026-11-27 23:45 | 2026-11-27 23:51 |
 | F11 | Rainhas, Gemas, Loja e Skins | F10 | DONE | 2026-11-27 23:51 | 2026-11-27 23:58 |
-| F12 | Missões, Conquistas e Estatísticas | F11 | IN_PROGRESS | 2026-11-27 23:58 |  |
+| F12 | Missões, Conquistas e Estatísticas | F11 | DONE | 2026-11-27 23:58 | 2026-11-27 00:06 |
 | F13 | Áudio procedural | F12 | TODO |  |  |
 | F14 | i18n completo (5 idiomas) → **v1.0** | F13 | TODO |  |  |
 | F15 | Eventos sazonais | F14 | TODO |  |  |
@@ -89,3 +89,6 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 - Sistema de Skins (58 itens: 48 formigas com >=12 acessorios procedurais em cache sob demanda, 4 Rainhas, 4 temas, 2 efeitos de projetil).
 - Loja rotativa deterministica por data (4 skins + 1 rainha + Salto Temporal 1h + Preset Extra, refresh 1x/dia 20 Gemas) e Vestiario.
 - 53 testes unitarios + 9 e2e verdes.
+
+### F12 - 2026-11-27 00:06 - DONE
+25 missoes diarias, 70 conquistas em 6 categorias, login 7 dias, toast e aba Missoes/Estatisticas. 56 unit + 10 e2e OK.

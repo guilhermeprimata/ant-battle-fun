@@ -1,6 +1,7 @@
 import './styles.css';
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
+import { ACHIEVEMENTS } from '../data/achievements';
 import { BALANCE } from '../data/balance';
 import type { OfflineReport } from '../core/offline/offline';
 import { formatDuration, formatNumber } from '../i18n/format';
@@ -14,6 +15,7 @@ import { BottomSheet, Button, Modal, ProgressBar, ResourceCounter } from './comp
 import { AntsPanel } from './panels/AntsPanel';
 import { ColonyPanel } from './panels/ColonyPanel';
 import { DefensePanel } from './panels/DefensePanel';
+import { achievementLabel, MissionsPanel } from './panels/MissionsPanel';
 import { QueensPanel } from './panels/QueensPanel';
 import { ResearchPanel } from './panels/ResearchPanel';
 import { SettingsModal } from './panels/SettingsModal';
@@ -30,7 +32,7 @@ function getSim(): Simulation | undefined {
   return (window as unknown as { __abf?: { debug?: { sim?: Simulation } } }).__abf?.debug?.sim;
 }
 
-const LOCKED_TABS: TabId[] = ['missions'];
+const LOCKED_TABS: TabId[] = [];
 
 function RadialRing({ pct }: { pct: number }) {
   const r = 10;
@@ -60,6 +62,7 @@ export function App() {
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(() => sceneBus.pendingOffline);
   const [biomeBanner, setBiomeBanner] = useState<string | null>(null);
   const [swarmBanner, setSwarmBanner] = useState<string | null>(null);
+  const [achToast, setAchToast] = useState<{ id: string; gems: number } | null>(null);
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 900 : false));
 
   useEffect(() => {
@@ -80,6 +83,10 @@ export function App() {
     sceneBus.onBiomeBanner = (bId) => {
       setBiomeBanner(bId);
       setTimeout(() => setBiomeBanner((cur) => (cur === bId ? null : cur)), 3200);
+    };
+    sceneBus.onAchievement = (id, gems) => {
+      setAchToast({ id, gems });
+      setTimeout(() => setAchToast((cur) => (cur?.id === id ? null : cur)), 3500);
     };
     if (sceneBus.pendingOffline) {
       setOfflineReport(sceneBus.pendingOffline);
@@ -121,6 +128,8 @@ export function App() {
         <QueensPanel sim={sim} onMutate={mutate} />
       ) : tab === 'shop' ? (
         <ShopPanel sim={sim} onMutate={mutate} />
+      ) : tab === 'missions' ? (
+        <MissionsPanel sim={sim} onMutate={mutate} notation={notation} locale={loc} />
       ) : tab === 'research' ? (
         <ResearchPanel
           sim={sim}
@@ -290,6 +299,33 @@ export function App() {
             🦋 {t('prestige.flightBanner', { n: swarmBanner })}
           </div>
         )}
+        {achToast && (
+          <div
+            data-testid="achievement-toast"
+            style={{
+              position: 'absolute',
+              top: '14px',
+              left: '14px',
+              background: 'rgba(28, 34, 18, 0.96)',
+              border: '2px solid var(--abf-gold)',
+              borderRadius: '12px',
+              padding: '10px 14px',
+              color: '#fff',
+              boxShadow: 'var(--abf-shadow)',
+              zIndex: 35,
+              maxWidth: '300px',
+            }}
+          >
+            <div style={{ fontSize: '0.78em', color: 'var(--abf-gold)', fontWeight: 800 }}>🏆 {t('missions.toastTitle')}</div>
+            <div style={{ fontWeight: 700, fontSize: '0.9em' }}>
+              {(() => {
+                const a = ACHIEVEMENTS.find((x) => x.id === achToast.id);
+                return a ? achievementLabel(a) : achToast.id;
+              })()}
+            </div>
+            <div style={{ fontSize: '0.8em', color: '#9ef58c' }}>+{achToast.gems}💎</div>
+          </div>
+        )}
         {!isMobile ? (
           <aside class="abf-sidebar" aria-label={t(`tab.${tab}`)}>
             {body}
@@ -303,7 +339,7 @@ export function App() {
 
       {/* Abas inferiores */}
       <nav class="abf-tabbar" aria-label="Navegação">
-        {(['defense', 'colony', 'ants', 'war', 'research', 'queens', 'shop'] as TabId[]).map((id) => (
+        {(['defense', 'colony', 'ants', 'war', 'research', 'queens', 'shop', 'missions'] as TabId[]).map((id) => (
           <button key={id} type="button" class={`abf-tab ${tab === id ? 'active' : ''}`} onClick={() => selectTab(id)}>
             <Icon
               name={id === 'colony' ? 'colony' : id === 'research' ? 'pheromone' : id === 'queens' ? 'queen' : id === 'shop' ? 'gems' : 'ant'}

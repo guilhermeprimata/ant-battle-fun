@@ -178,6 +178,27 @@ export interface Crumb {
   ttl: number;
 }
 
+export interface DailyMissionSlot {
+  id: string;
+  progress: number;
+  claimed: boolean;
+}
+
+export interface GameStats {
+  killsByEnemy: Record<string, number>;
+  totalFoodEarned: Decimal;
+  playTimeSec: number;
+  crumbsCollected: number;
+  abilitiesCast: number;
+  warWins: number;
+  chambersBought: number;
+  upgradesDone: number;
+  bossesKilled: number;
+  antsPlaced: number;
+  antsSold: number;
+  closeCallWins: number;
+}
+
 export interface GameState {
   seed: number;
   rng: number;
@@ -207,6 +228,14 @@ export interface GameState {
   shopDay: string;
   shopRefreshes: number;
   extraPresetOwned: boolean;
+  stats: GameStats;
+  dailyDay: string;
+  dailyMissions: DailyMissionSlot[];
+  dailyRerolls: number;
+  dailyBonusClaimed: boolean;
+  unlockedAchievements: string[];
+  loginDay: string;
+  loginStreak: number;
   gems: number;
   larvae: number;
   larvaeMax: number;
@@ -265,4 +294,5 @@ export type SimEvent =
   | { t: 'researchBought'; id: string; level: number }
   | { t: 'warWon'; rivalId: string; stars: number; firstWin: boolean; gems: number }
   | { t: 'queenUnlocked'; id: string }
-  | { t: 'skinBought'; id: string };
+  | { t: 'skinBought'; id: string }
+  | { t: 'achievementUnlocked'; id: string; gems: number };

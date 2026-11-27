@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { D } from '../core/math/decimal';
+import { ensureDailyMissions } from '../core/missions/missions';
 import { applyOfflineProgress, type OfflineReport } from '../core/offline/offline';
 import { Simulation } from '../core/sim/simulation';
 import { createInitialState } from '../core/state/state';
@@ -25,6 +26,7 @@ export const sceneBus = {
   setWarBattle: (_b: WarBattle | null, _onFinish?: () => void) => {},
   onOfflineReport: (_r: OfflineReport) => {},
   onBiomeBanner: (_biomeId: string) => {},
+  onAchievement: (_id: string, _gems: number) => {},
   pendingOffline: null as OfflineReport | null,
 };
 
@@ -69,6 +71,7 @@ export class DefenseScene extends Phaser.Scene {
       if (params.get('demo') !== '0' && !this.stress) this.setupDemo();
     }
 
+    ensureDailyMissions(this.sim.state, new Date().toISOString().slice(0, 10));
     this.drawMap(biome.id);
     this.sim.on((e) => {
       if (e.t === 'biomeChanged') {
@@ -77,6 +80,9 @@ export class DefenseScene extends Phaser.Scene {
         this.cameras.main.setBackgroundColor(nb.palette.bg);
         this.drawMap(nb.id);
         sceneBus.onBiomeBanner(nb.id);
+        sceneBus.onTick();
+      } else if (e.t === 'achievementUnlocked') {
+        sceneBus.onAchievement(e.id, e.gems);
         sceneBus.onTick();
       }
     });

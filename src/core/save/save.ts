@@ -6,7 +6,7 @@ import { D } from '../math/decimal';
 import { antHp } from '../math/formulas';
 import { hashString } from '../math/rng';
 import { createInitialState } from '../state/state';
-import type { AntInst, ChamberId, GameSettings, GameState, Priority } from '../types';
+import type { AntInst, ChamberId, DailyMissionSlot, GameSettings, GameState, Priority } from '../types';
 
 export const SAVE_VERSION = 1;
 
@@ -52,6 +52,27 @@ export interface SerializedState {
   shopDay?: string;
   shopRefreshes?: number;
   extraPresetOwned?: boolean;
+  stats?: {
+    playTimeSec: number;
+    totalFoodEarned: string;
+    killsByEnemy: Record<string, number>;
+    bossesKilled: number;
+    crumbsCollected: number;
+    upgradesDone: number;
+    antsPlaced: number;
+    antsSold: number;
+    chambersBought: number;
+    abilitiesCast: number;
+    warWins: number;
+    closeCallWins: number;
+  };
+  dailyDay?: string;
+  dailyMissions?: DailyMissionSlot[];
+  dailyRerolls?: number;
+  dailyBonusClaimed?: boolean;
+  unlockedAchievements?: string[];
+  loginDay?: string;
+  loginStreak?: number;
   gems: number;
   larvae: number;
   larvaTimer: number;
@@ -121,6 +142,18 @@ export function serializeState(state: GameState, nowMs: number): string {
     shopDay: state.shopDay,
     shopRefreshes: state.shopRefreshes,
     extraPresetOwned: state.extraPresetOwned,
+    stats: {
+      ...state.stats,
+      totalFoodEarned: state.stats.totalFoodEarned.toString(),
+      killsByEnemy: { ...state.stats.killsByEnemy },
+    },
+    dailyDay: state.dailyDay,
+    dailyMissions: state.dailyMissions.map((m) => ({ ...m })),
+    dailyRerolls: state.dailyRerolls,
+    dailyBonusClaimed: state.dailyBonusClaimed,
+    unlockedAchievements: [...state.unlockedAchievements],
+    loginDay: state.loginDay,
+    loginStreak: state.loginStreak,
     gems: state.gems,
     larvae: state.larvae,
     larvaTimer: state.larvaTimer,
@@ -232,6 +265,29 @@ export function deserializeState(
     shopDay: typeof d.shopDay === 'string' ? d.shopDay : '',
     shopRefreshes: typeof d.shopRefreshes === 'number' ? d.shopRefreshes : 0,
     extraPresetOwned: !!d.extraPresetOwned,
+    stats: d.stats
+      ? {
+          playTimeSec: d.stats.playTimeSec ?? 0,
+          totalFoodEarned: D(d.stats.totalFoodEarned ?? '0'),
+          killsByEnemy: { ...(d.stats.killsByEnemy ?? {}) },
+          bossesKilled: d.stats.bossesKilled ?? 0,
+          crumbsCollected: d.stats.crumbsCollected ?? 0,
+          upgradesDone: d.stats.upgradesDone ?? 0,
+          antsPlaced: d.stats.antsPlaced ?? 0,
+          antsSold: d.stats.antsSold ?? 0,
+          chambersBought: d.stats.chambersBought ?? 0,
+          abilitiesCast: d.stats.abilitiesCast ?? 0,
+          warWins: d.stats.warWins ?? 0,
+          closeCallWins: d.stats.closeCallWins ?? 0,
+        }
+      : base.stats,
+    dailyDay: typeof d.dailyDay === 'string' ? d.dailyDay : '',
+    dailyMissions: Array.isArray(d.dailyMissions) ? d.dailyMissions.map((m) => ({ ...m })) : [],
+    dailyRerolls: typeof d.dailyRerolls === 'number' ? d.dailyRerolls : 0,
+    dailyBonusClaimed: !!d.dailyBonusClaimed,
+    unlockedAchievements: Array.isArray(d.unlockedAchievements) ? [...d.unlockedAchievements] : [],
+    loginDay: typeof d.loginDay === 'string' ? d.loginDay : '',
+    loginStreak: typeof d.loginStreak === 'number' ? d.loginStreak : 0,
     gems: typeof d.gems === 'number' ? d.gems : 0,
     larvae: typeof d.larvae === 'number' ? d.larvae : base.larvae,
     larvaTimer: typeof d.larvaTimer === 'number' ? d.larvaTimer : 0,

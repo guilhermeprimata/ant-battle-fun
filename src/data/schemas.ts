@@ -120,6 +120,21 @@ export const SkinSchema = z.object({
   eventId: z.string().optional(),
 });
 
+export const MissionDefSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(['kills', 'bosses', 'waves', 'upgrades', 'crumbs', 'chambers', 'abilities', 'warWins', 'antsPlaced']),
+  target: z.number().int().positive(),
+  reward: z.number().int().min(10).max(20),
+});
+
+export const AchievementDefSchema = z.object({
+  id: z.string().min(1),
+  category: z.enum(['combat', 'economy', 'colony', 'war', 'collection', 'secret']),
+  metric: z.string().min(1),
+  target: z.number().positive(),
+  reward: z.number().int().min(10).max(100),
+});
+
 export type AntData = z.infer<typeof AntDefSchema>;
 export type EnemyData = z.infer<typeof EnemyDefSchema>;
 export type BiomeData = z.infer<typeof BiomeSchema>;
@@ -128,3 +143,5 @@ export type ResearchNodeData = z.infer<typeof ResearchNodeSchema>;
 export type RivalData = z.infer<typeof RivalSchema>;
 export type QueenData = z.infer<typeof QueenSchema>;
 export type SkinData = z.infer<typeof SkinSchema>;
+export type MissionData = z.infer<typeof MissionDefSchema>;
+export type AchievementData = z.infer<typeof AchievementDefSchema>;

@@ -18,6 +18,7 @@ import {
   mitigation,
 } from '../math/formulas';
 import { Rng } from '../math/rng';
+import { evaluateAchievements, recordMissionProgress } from '../missions/missions';
 import { canSwarm, grossPheromone, previewSwarmPheromone, startWaveAfterSwarm } from '../prestige/prestige';
 import { buyResearchNode, researchLevel } from '../research/research';
 import { createInitialState } from '../state/state';
@@ -183,6 +184,8 @@ export class Simulation {
     s.food = s.food.sub(cost);
     const ant: AntInst = { id: s.nextId++, def: defId, x, y, level: 1, cd: 0, hp: antHp(def.hp, 1), prio: 'first', spent: cost };
     s.ants.push(ant);
+    s.stats.antsPlaced++;
+    recordMissionProgress(s, 'antsPlaced', 1);
     this.emit({ t: 'antPlaced', id: ant.id });
     return ant;
   }
@@ -208,6 +211,8 @@ export class Simulation {
       if (ant.level >= 50 && ant.branch1 && !ant.branch2 && last?.b2) ant.branch2 = last.b2;
     }
     ant.hp = this.maxAntHp(ant);
+    s.stats.upgradesDone += n;
+    recordMissionProgress(s, 'upgrades', n);
     this.emit({ t: 'antUpgraded', id, level: ant.level });
     return n;
   }
@@ -277,6 +282,7 @@ export class Simulation {
     for (const e of s.enemies) if (e.blockedBy === ant.id) e.blockedBy = 0;
     s.food = s.food.add(ant.spent.mul(this.modifiers().sellRefund));
     s.ants.splice(i, 1);
+    s.stats.antsSold++;
     this.emit({ t: 'antSold', id });
     return true;
   }
@@ -308,6 +314,8 @@ export class Simulation {
       s.queenMaxHp = BALANCE.queenBaseHp * mods.queenHp;
       s.queenHp += Math.max(0, s.queenMaxHp - oldMax);
     }
+    s.stats.chambersBought += n;
+    recordMissionProgress(s, 'chambers', n);
     this.emit({ t: 'chamberUpgraded', id, level: s.chambers[id] });
     return n;
   }
@@ -380,6 +388,9 @@ export class Simulation {
     const mods = this.modifiers();
     const val = c.value.mul(mods.foodGlobal).mul(mods.crumbValueMult);
     s.food = s.food.add(val);
+    s.stats.crumbsCollected++;
+    s.stats.totalFoodEarned = s.stats.totalFoodEarned.add(val);
+    recordMissionProgress(s, 'crumbs', 1);
     this.emit({ t: 'crumbCollected', id, value: val });
     return val;
   }
@@ -449,6 +460,8 @@ export class Simulation {
       s.frenzyT = Math.max(s.frenzyT, 5);
     }
     s.energy = 0;
+    s.stats.abilitiesCast++;
+    recordMissionProgress(s, 'abilities', 1);
     this.emit({ t: 'ability', kind: 'acidRain', x, y, radius: BALANCE.acidRainRadius });
     return true;
   }
@@ -459,6 +472,8 @@ export class Simulation {
     const s = this.state;
     s.energy = 0;
     s.frenzyT = BALANCE.frenzyDur;
+    s.stats.abilitiesCast++;
+    recordMissionProgress(s, 'abilities', 1);
     this.emit({ t: 'ability', kind: 'frenzy', x: this.cfg.queen.x, y: this.cfg.queen.y, radius: 8 });
     return true;
   }
@@ -485,8 +500,15 @@ export class Simulation {
         cd: 0,
       });
     }
+    s.stats.abilitiesCast++;
+    recordMissionProgress(s, 'abilities', 1);
     this.emit({ t: 'ability', kind: 'colonyCall', x: this.cfg.queen.x, y: this.cfg.queen.y, radius: 8 });
     return true;
+  }
+
+  checkAchievements(): void {
+    const unlocked = evaluateAchievements(this.state);
+    for (const u of unlocked) this.emit({ t: 'achievementUnlocked', id: u.id, gems: u.gems });
   }
 
   // ---------- loop ----------
@@ -497,9 +519,14 @@ export class Simulation {
   tick(): void {
     const s = this.state;
     s.tick++;
+    s.stats.playTimeSec += this.dt;
     const mods = this.modifiers();
     const idle = idleFoodPerSec(s, mods);
-    if (idle.gt(0)) s.food = s.food.add(idle.mul(this.dt));
+    if (idle.gt(0)) {
+      const gain = idle.mul(this.dt);
+      s.food = s.food.add(gain);
+      s.stats.totalFoodEarned = s.stats.totalFoodEarned.add(gain);
+    }
     s.waveFoodEma = s.waveFoodEma.mul(1 - this.dt / 300);
 
     // producao passiva de evolucoes (ex.: Cortadeira Jardineira)
@@ -543,6 +570,7 @@ export class Simulation {
       s.farmTimer += this.dt;
       if (s.farmTimer >= mods.farmAutoSec) this.advanceFromFarm();
     }
+    if (s.tick % 20 === 0) this.checkAchievements();
   }
 
   private waveSystem(): void {
@@ -1166,8 +1194,15 @@ export class Simulation {
       if (e.reward.gt(0)) {
         const reward = e.reward.mul(mods.foodGlobal);
         s.food = s.food.add(reward);
+        s.stats.totalFoodEarned = s.stats.totalFoodEarned.add(reward);
         s.waveFoodEma = s.waveFoodEma.add(e.reward.div(300));
         s.kills++;
+        s.stats.killsByEnemy[e.def] = (s.stats.killsByEnemy[e.def] ?? 0) + 1;
+        recordMissionProgress(s, 'kills', 1);
+        if (e.boss) {
+          s.stats.bossesKilled++;
+          recordMissionProgress(s, 'bosses', 1);
+        }
         if (e.boss && !s.bossFirstKills.includes(s.wave)) {
           s.bossFirstKills.push(s.wave);
           const isMilestone = s.wave % 50 === 0;
@@ -1209,6 +1244,8 @@ export class Simulation {
     }
 
     if (s.waveActive && s.spawnQueue.length === 0 && s.enemies.length === 0) {
+      if (s.queenHp > 0 && s.queenHp <= 5) s.stats.closeCallWins++;
+      recordMissionProgress(s, 'waves', 1);
       this.emit({ t: 'waveCleared', wave: s.wave });
       s.waveActive = false;
       s.waveGap = BALANCE.waveGapSec;
