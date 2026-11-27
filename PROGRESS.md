@@ -26,7 +26,7 @@ Status: `TODO` · `IN_PROGRESS` · `DONE` · `BLOCKED` · `BLOCKED-USER`
 | F18 | Balanceamento por simulação | F17 | DONE | 2026-11-27 00:33 | 2026-11-27 00:45 |
 | F19 | Polimento, acessibilidade e performance | F18 | DONE | 2026-11-27 00:45 | 2026-11-27 00:48 |
 | F20 | PWA, build e deploy → **v1.1** | F19 | DONE | 2026-11-27 00:48 | 2026-11-27 01:10 |
-| F21 | QA final e relatório → **v1.2** | F20 | TODO |  |  |
+| F21 | QA final e relatório → **v1.2** | F20 | DONE | 2026-11-27 01:10 | 2026-11-27 01:16 |
 
 ## Log
 
@@ -140,3 +140,9 @@ Iniciando PWA, icones procedurais, otimizacao de build, _headers, README e verif
 
 ### F20 - 2026-11-27 01:10 - DONE
 Capa retro 70s/80s + refinamento 3D + paralaxe 5 camadas + TTFF <5s (docs/TTFF_ANALYSIS.md) + PWA offline (manifest, icones procedurais, dist/sw.js, _headers, README, bundle 495 kB gzip). Sub-tarefa deploy Cloudflare Pages marcada BLOCKED-USER (wrangler whoami sem autenticacao; rodar npx wrangler login). Tag v1.1.
+
+### F21 - 2026-11-27 01:10 - IN_PROGRESS
+Executando QA final (sessao longa acelerada + suite completa + FINAL_REPORT.md).
+
+### F21 - 2026-11-27 01:16 - DONE
+QA final aprovado: 66 testes unitarios, 18 testes E2E Playwright (incluindo sessao completa acelerada, 5 idiomas, 6 eventos, PWA offline, capa retro e TTFF <5s), i18n:check --strict (534 chaves x 5 idiomas) e balanceamento OK. docs/FINAL_REPORT.md escrito. Tag v1.2.

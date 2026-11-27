@@ -104,6 +104,11 @@
       "status": "DONE",
       "start": "2026-11-27 00:48",
       "end": "2026-11-27 01:10"
+    },
+    "F21": {
+      "status": "DONE",
+      "start": "2026-11-27 01:10",
+      "end": "2026-11-27 01:16"
     }
   },
   "log": [
@@ -135,6 +140,8 @@
     "### F19 - 2026-11-27 00:45 - IN_PROGRESS\nIniciando polimento, juice, acessibilidade, atalhos, culling e tela de creditos.",
     "### F19 - 2026-11-27 00:48 - DONE\nJuice (squash/stretch, shake, baloes de fala), culling de camera, qualidade grafica, modo daltonico Okabe-Ito, atalhos (Espaco/1-3/Q/Esc), foco teclado e creditos. Stress 300 inimigos ~30.5 FPS em SwiftShader headless (software WebGL). 66 unit + 15 e2e OK.",
     "### F20 - 2026-11-27 00:48 - IN_PROGRESS\nIniciando PWA, icones procedurais, otimizacao de build, _headers, README e verificacao wrangler.",
-    "### F20 - 2026-11-27 01:10 - DONE\nCapa retro 70s/80s + refinamento 3D + paralaxe 5 camadas + TTFF <5s (docs/TTFF_ANALYSIS.md) + PWA offline (manifest, icones procedurais, dist/sw.js, _headers, README, bundle 495 kB gzip). Sub-tarefa deploy Cloudflare Pages marcada BLOCKED-USER (wrangler whoami sem autenticacao; rodar npx wrangler login). Tag v1.1."
+    "### F20 - 2026-11-27 01:10 - DONE\nCapa retro 70s/80s + refinamento 3D + paralaxe 5 camadas + TTFF <5s (docs/TTFF_ANALYSIS.md) + PWA offline (manifest, icones procedurais, dist/sw.js, _headers, README, bundle 495 kB gzip). Sub-tarefa deploy Cloudflare Pages marcada BLOCKED-USER (wrangler whoami sem autenticacao; rodar npx wrangler login). Tag v1.1.",
+    "### F21 - 2026-11-27 01:10 - IN_PROGRESS\nExecutando QA final (sessao longa acelerada + suite completa + FINAL_REPORT.md).",
+    "### F21 - 2026-11-27 01:16 - DONE\nQA final aprovado: 66 testes unitarios, 18 testes E2E Playwright (incluindo sessao completa acelerada, 5 idiomas, 6 eventos, PWA offline, capa retro e TTFF <5s), i18n:check --strict (534 chaves x 5 idiomas) e balanceamento OK. docs/FINAL_REPORT.md escrito. Tag v1.2."
   ]
 }
